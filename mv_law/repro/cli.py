@@ -12,33 +12,40 @@ from typing import Any
 
 from mv_law.llm import verify_deepinfra_model, write_deepinfra_provider_lock
 from mv_law.repro.checkpoint import (
+    application_run_lock,
     run_checkpointed_application,
     verify_application_seal,
+    verify_window_checkpoint,
 )
 from mv_law.repro.config import (
     ResolvedReviewerRunConfig,
     load_reviewer_config,
 )
 from mv_law.repro.contract import (
+    RunContract,
     build_run_contract,
     initialize_or_verify_run_contract,
+    load_run_contract,
 )
 from mv_law.repro.data import (
     RETAINED_APPLICATION_MANIFEST_SHA256,
+    RETAINED_BLIND_APPLICATION_CLOSURE_SHA256,
     verify_blind_application_bundle,
     verify_reviewer_bundle,
 )
 from mv_law.repro.io import load_model, sha256_file
 from mv_law.repro.lag import reproduce_lag, verify_lag_result
-from mv_law.repro.models import BlindApplicationManifest
+from mv_law.repro.models import BlindApplicationManifest, RunSeal
 from mv_law.repro.provider_runtime import (
     DeepInfraCredential,
     acquire_deepinfra_credential,
     build_deepinfra_runner,
+    build_deepinfra_telemetry_finalizer,
     load_deepinfra_runtime_profile,
     load_matching_deepinfra_lock,
     run_paid_deepinfra_doctor,
     verify_and_write_deepinfra_lock,
+    verify_current_deepinfra_pin,
 )
 from mv_law.repro.routing import (
     WindowAssignmentManifest,
@@ -76,11 +83,6 @@ class RunLayout:
             score=resolved / "score",
             lag=resolved / "lag",
         )
-
-
-class _NoCallRunner:
-    async def run_structured_messages(self, **_kwargs: Any) -> Any:
-        raise RuntimeError("provider call attempted after all windows completed")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -208,10 +210,7 @@ def _dispatch(args: argparse.Namespace) -> dict[str, Any]:
     if args.command == "lag":
         resolved = _load_and_validate_config(args.config)
         layout = RunLayout.from_root(args.output)
-        return reproduce_lag(
-            manifest_path=resolved.lag_manifest,
-            output_dir=layout.lag,
-        )
+        return _run_lag(resolved=resolved, layout=layout)
     if args.command == "status":
         return inspect_run_status(RunLayout.from_root(args.output))
     raise AssertionError(f"unhandled command: {args.command}")
@@ -223,6 +222,7 @@ def _verify_data(data_dir: Path, *, blind_only: bool) -> dict[str, Any]:
         return verify_blind_application_bundle(
             resolved / "application.json",
             expected_manifest_sha256=RETAINED_APPLICATION_MANIFEST_SHA256,
+            expected_closure_sha256=RETAINED_BLIND_APPLICATION_CLOSURE_SHA256,
         )
     return verify_reviewer_bundle(resolved)
 
@@ -252,6 +252,11 @@ async def _doctor(
                 profile_name=route.profile,
                 credential=credential,
                 lock_path=lock_dir / f"{route.alias}.json",
+            )
+            _announce_model_lock(
+                alias=route.alias,
+                profile=route.profile,
+                request_model=lock.request_model,
             )
             doctor_report = await run_paid_deepinfra_doctor(
                 profiles_path=resolved.provider_profiles,
@@ -305,10 +310,7 @@ async def _run_pipeline(
 
     # Withheld manifests and later snapshots are first opened after the seal.
     score = _run_score(resolved=resolved, layout=layout)
-    lag = reproduce_lag(
-        manifest_path=resolved.lag_manifest,
-        output_dir=layout.lag,
-    )
+    lag = _run_lag(resolved=resolved, layout=layout)
     return {
         "schema_version": "mv_law_reproduction_summary_v1",
         "mode": "smoke" if smoke else "full",
@@ -337,24 +339,64 @@ async def _run_application(
     layout: RunLayout,
     smoke: bool,
 ) -> dict[str, Any]:
-    verify_blind_application_bundle(
+    blind_verification = verify_blind_application_bundle(
         resolved.application_manifest,
         expected_manifest_sha256=RETAINED_APPLICATION_MANIFEST_SHA256,
+        expected_closure_sha256=RETAINED_BLIND_APPLICATION_CLOSURE_SHA256,
     )
+    with application_run_lock(layout.application):
+        return await _run_application_locked(
+            resolved=resolved,
+            layout=layout,
+            smoke=smoke,
+            blind_verification=blind_verification,
+        )
+
+
+async def _run_application_locked(
+    *,
+    resolved: ResolvedReviewerRunConfig,
+    layout: RunLayout,
+    smoke: bool,
+    blind_verification: dict[str, Any],
+) -> dict[str, Any]:
     layout.application.mkdir(parents=True, exist_ok=True)
+    seal_path = layout.application / "run_seal.json"
+    sealed = seal_path.exists()
+    if sealed:
+        seal = verify_application_seal(layout.application)
+        if (
+            seal.input_closure_sha256
+            != blind_verification["input_closure_sha256"]
+        ):
+            raise RuntimeError(
+                "sealed application belongs to a different input closure"
+            )
+    contract_path = layout.application / "run_contract.json"
+    contract_exists = contract_path.exists()
+    if sealed and not contract_exists:
+        raise RuntimeError("sealed application has no run contract")
+    allow_initialization = not contract_exists and not sealed
     assignments = _initialize_or_verify_assignments(
         resolved=resolved,
         layout=layout,
         smoke=smoke,
+        allow_create=allow_initialization,
+    )
+    all_complete = _all_window_markers_exist(
+        application_dir=layout.application,
+        assignments=assignments,
     )
     locks, credential = _initialize_or_verify_locks(
         resolved=resolved,
         layout=layout,
+        allow_create=allow_initialization,
     )
     contract = build_run_contract(
         reviewer_config_path=resolved.source_path,
         provider_profiles_path=resolved.provider_profiles,
         application_manifest_path=resolved.application_manifest,
+        blind_input_closure_sha256=blind_verification["input_closure_sha256"],
         assignments=assignments,
         provider_locks=locks,
         response_protocol=resolved.config.response_protocol,
@@ -367,19 +409,52 @@ async def _run_application(
         contract=contract,
     )
 
-    seal_path = layout.application / "run_seal.json"
-    if seal_path.is_file():
-        verify_application_seal(layout.application)
+    if sealed:
+        assert seal is not None
+        if seal.run_contract_sha256 != contract.contract_sha256:
+            raise RuntimeError("sealed application belongs to a different run contract")
         return {"assignments": assignments, "contract": contract}
 
-    all_complete = _all_window_markers_exist(
-        application_dir=layout.application,
-        assignments=assignments,
-    )
+    needs_generation = not all_complete
     if not all_complete and credential is None:
         credential = acquire_deepinfra_credential()
+    if needs_generation:
+        assert credential is not None
+        for route in resolved.config.models:
+            verify_current_deepinfra_pin(
+                profiles_path=resolved.provider_profiles,
+                profile_name=route.profile,
+                credential=credential,
+            )
+            _announce_model_lock(
+                alias=route.alias,
+                profile=route.profile,
+                request_model=str(locks[route.alias]["request_model"]),
+            )
     if all_complete:
-        runners = {route.alias: _NoCallRunner() for route in assignments.models}
+        runners = {}
+        assigned_aliases = {
+            assignment.model_alias for assignment in assignments.assignments
+        }
+        try:
+            for route in assignments.models:
+                runners[route.alias] = build_deepinfra_telemetry_finalizer(
+                    profiles_path=resolved.provider_profiles,
+                    profile_name=route.profile,
+                    telemetry_path=(
+                        layout.application / "telemetry" / f"{route.alias}.jsonl"
+                    ),
+                    journal_dir=(
+                        layout.application / "responses" / route.alias
+                    ),
+                    telemetry_session_id=contract.contract_sha256,
+                    routing_identity=route.alias,
+                    require_journal_outcomes=route.alias in assigned_aliases,
+                )
+        except BaseException:
+            for runner in runners.values():
+                runner.close_telemetry_writer()
+            raise
     else:
         assert credential is not None
         runners = {
@@ -402,8 +477,10 @@ async def _run_application(
         assignments=assignments,
         runners=runners,
         contract_sha256=contract.contract_sha256,
+        input_closure_sha256=blind_verification["input_closure_sha256"],
         jobs=resolved.config.jobs,
         plan_path_concurrency=resolved.config.plan_path_concurrency,
+        lock_already_held=True,
     )
     return {"assignments": assignments, "contract": contract}
 
@@ -413,6 +490,7 @@ def _initialize_or_verify_assignments(
     resolved: ResolvedReviewerRunConfig,
     layout: RunLayout,
     smoke: bool,
+    allow_create: bool,
 ) -> WindowAssignmentManifest:
     manifest = load_model(
         resolved.application_manifest,
@@ -456,6 +534,10 @@ def _initialize_or_verify_assignments(
                 "use a fresh output directory"
             )
         return existing
+    if not allow_create:
+        raise FileNotFoundError(
+            "existing run contract is missing window_assignments.json"
+        )
     write_assignment_manifest(expected, layout.assignment)
     return expected
 
@@ -464,8 +546,17 @@ def _initialize_or_verify_locks(
     *,
     resolved: ResolvedReviewerRunConfig,
     layout: RunLayout,
+    allow_create: bool,
 ) -> tuple[dict[str, dict[str, Any]], DeepInfraCredential | None]:
-    layout.provider_locks.mkdir(parents=True, exist_ok=True)
+    if layout.provider_locks.exists():
+        if layout.provider_locks.is_symlink() or not layout.provider_locks.is_dir():
+            raise RuntimeError(
+                f"provider lock path is not a safe directory: {layout.provider_locks}"
+            )
+    elif allow_create:
+        layout.provider_locks.mkdir(parents=True)
+    else:
+        raise FileNotFoundError("existing run contract has no provider_locks directory")
     credential: DeepInfraCredential | None = None
     locks: dict[str, dict[str, Any]] = {}
     for route in resolved.config.models:
@@ -477,6 +568,11 @@ def _initialize_or_verify_locks(
                 lock_path=lock_path,
             )
         else:
+            if not allow_create:
+                raise FileNotFoundError(
+                    "existing run contract is missing provider lock: "
+                    f"{route.alias}"
+                )
             credential = credential or acquire_deepinfra_credential()
             lock = verify_and_write_deepinfra_lock(
                 profiles_path=resolved.provider_profiles,
@@ -510,7 +606,7 @@ def _run_score(
     resolved: ResolvedReviewerRunConfig,
     layout: RunLayout,
 ) -> dict[str, Any]:
-    verify_application_seal(layout.application)
+    _verify_current_application_contract(resolved=resolved, layout=layout)
     verify_reviewer_bundle(resolved.application_manifest.parent)
     return score_legacy_sealed_run(
         application_run_dir=layout.application,
@@ -521,13 +617,90 @@ def _run_score(
     )
 
 
+def _run_lag(
+    *,
+    resolved: ResolvedReviewerRunConfig,
+    layout: RunLayout,
+) -> dict[str, Any]:
+    _seal, contract = _verify_current_application_contract(
+        resolved=resolved,
+        layout=layout,
+    )
+    verify_reviewer_bundle(resolved.application_manifest.parent)
+    return reproduce_lag(
+        manifest_path=resolved.lag_manifest,
+        output_dir=layout.lag,
+        application_seal_sha256=sha256_file(
+            layout.application / "run_seal.json"
+        ),
+        run_contract_sha256=contract.contract_sha256,
+    )
+
+
+def _verify_current_application_contract(
+    *,
+    resolved: ResolvedReviewerRunConfig,
+    layout: RunLayout,
+) -> tuple[RunSeal, RunContract]:
+    """Prove later phases still execute under the sealed application code."""
+
+    seal = verify_application_seal(layout.application)
+    contract = load_run_contract(layout.application / "run_contract.json")
+    assignments = load_assignment_manifest(layout.assignment)
+    blind_verification = verify_blind_application_bundle(
+        resolved.application_manifest,
+        expected_manifest_sha256=RETAINED_APPLICATION_MANIFEST_SHA256,
+        expected_closure_sha256=RETAINED_BLIND_APPLICATION_CLOSURE_SHA256,
+    )
+    current = build_run_contract(
+        reviewer_config_path=resolved.source_path,
+        provider_profiles_path=resolved.provider_profiles,
+        application_manifest_path=resolved.application_manifest,
+        blind_input_closure_sha256=blind_verification["input_closure_sha256"],
+        assignments=assignments,
+        provider_locks=contract.provider_locks,
+        response_protocol=resolved.config.response_protocol,
+        scoring_protocol=resolved.config.scoring_protocol,
+        jobs=resolved.config.jobs,
+        plan_path_concurrency=resolved.config.plan_path_concurrency,
+    )
+    if current != contract:
+        raise RuntimeError(
+            "current code, dependencies, config, or inputs differ from the "
+            "sealed application run contract"
+        )
+    if seal.run_contract_sha256 != contract.contract_sha256:
+        raise RuntimeError("application seal belongs to a different run contract")
+    if seal.input_closure_sha256 != blind_verification["input_closure_sha256"]:
+        raise RuntimeError("application seal belongs to a different input closure")
+    return seal, contract
+
+
 def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
     assignments: WindowAssignmentManifest | None = None
-    if layout.assignment.is_file():
-        assignments = load_assignment_manifest(layout.assignment)
+    assignment_state = "not_started"
+    if layout.assignment.exists() or layout.assignment.is_symlink():
+        try:
+            assignments = load_assignment_manifest(layout.assignment)
+        except Exception as exc:
+            assignment_state = f"invalid:{type(exc).__name__}"
+        else:
+            assignment_state = "verified"
     completed: list[str] = []
+    invalid_markers: list[str] = []
     unresolved_failures: list[str] = []
     models: dict[str, dict[str, int]] = {}
+    contract_sha256: str | None = None
+    contract_state = "not_started"
+    if (layout.application / "run_contract.json").is_file():
+        try:
+            contract_sha256 = load_run_contract(
+                layout.application / "run_contract.json"
+            ).contract_sha256
+        except Exception:
+            contract_state = "invalid"
+        else:
+            contract_state = "verified"
     if assignments is not None:
         for route in assignments.models:
             models[route.alias] = {"assigned": 0, "completed": 0, "open": 0}
@@ -542,8 +715,21 @@ def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
             failure = layout.application / "failures" / f"{assignment.window_key}.json"
             models[assignment.model_alias]["assigned"] += 1
             if marker.is_file():
-                completed.append(assignment.window_key)
-                models[assignment.model_alias]["completed"] += 1
+                try:
+                    if contract_sha256 is None:
+                        raise RuntimeError("run contract is unavailable")
+                    verify_window_checkpoint(
+                        application_dir=layout.application,
+                        assignment=assignment,
+                        assignment_sha256=assignments.assignment_sha256,
+                        contract_sha256=contract_sha256,
+                    )
+                except Exception:
+                    invalid_markers.append(assignment.window_key)
+                    models[assignment.model_alias]["open"] += 1
+                else:
+                    completed.append(assignment.window_key)
+                    models[assignment.model_alias]["completed"] += 1
             else:
                 models[assignment.model_alias]["open"] += 1
                 if failure.is_file():
@@ -553,14 +739,45 @@ def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
         layout.application / "run_seal.json",
         lambda: verify_application_seal(layout.application),
     )
-    score_state = _verified_state(
-        layout.score / "score_completion.json",
-        lambda: verify_legacy_score(layout.score),
+    seal_sha256 = (
+        sha256_file(layout.application / "run_seal.json")
+        if seal_state == "verified"
+        else None
     )
-    lag_state = _verified_state(
-        layout.lag / "lag_completion.json",
-        lambda: verify_lag_result(layout.lag),
-    )
+    score_completion = layout.score / "score_completion.json"
+    if score_completion.exists() and (
+        seal_state != "verified"
+        or assignment_state != "verified"
+        or contract_state != "verified"
+    ):
+        score_state = "invalid:UpstreamState"
+    else:
+        score_state = _verified_state(
+            score_completion,
+            lambda: verify_legacy_score(
+                layout.score,
+                expected_application_seal_sha256=seal_sha256,
+                expected_assignment_sha256=(
+                    None
+                    if assignments is None
+                    else assignments.assignment_sha256
+                ),
+            ),
+        )
+    lag_completion = layout.lag / "lag_completion.json"
+    if lag_completion.exists() and (
+        seal_state != "verified" or contract_state != "verified"
+    ):
+        lag_state = "invalid:UpstreamState"
+    else:
+        lag_state = _verified_state(
+            lag_completion,
+            lambda: verify_lag_result(
+                layout.lag,
+                expected_application_seal_sha256=seal_sha256,
+                expected_run_contract_sha256=contract_sha256,
+            ),
+        )
     response_count = (
         sum(1 for _ in (layout.application / "responses").rglob("*.json"))
         if (layout.application / "responses").is_dir()
@@ -572,11 +789,14 @@ def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
         "output_dir": str(layout.root),
         "application": {
             "state": seal_state,
+            "run_contract_state": contract_state,
+            "assignment_state": assignment_state,
             "assigned_windows": total,
             "completed_windows": len(completed),
             "open_windows": total - len(completed),
+            "invalid_window_markers": sorted(invalid_markers),
             "unresolved_failure_windows": sorted(unresolved_failures),
-            "journaled_structured_responses": response_count,
+            "journaled_structured_outcomes": response_count,
             "models": models,
         },
         "score": {"state": score_state},
@@ -585,6 +805,9 @@ def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
             seal_state == "verified"
             and score_state == "verified"
             and lag_state == "verified"
+            and total > 0
+            and len(completed) == total
+            and not invalid_markers
         ),
     }
 
@@ -606,8 +829,6 @@ def _load_and_validate_config(path: Path) -> ResolvedReviewerRunConfig:
     resolved = load_reviewer_config(path)
     required = {
         "application manifest": resolved.application_manifest,
-        "evaluation manifest": resolved.evaluation_manifest,
-        "lag manifest": resolved.lag_manifest,
         "provider profiles": resolved.provider_profiles,
     }
     missing = [
@@ -625,6 +846,15 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(
         json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
         encoding="utf-8",
+    )
+
+
+def _announce_model_lock(*, alias: str, profile: str, request_model: str) -> None:
+    print(
+        "MODEL LOCK "
+        f"alias={alias} profile={profile} request_model={request_model}",
+        file=sys.stderr,
+        flush=True,
     )
 
 

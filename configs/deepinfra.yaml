@@ -50,9 +50,12 @@ profiles:
         - reasoning
       required_openai_input_fields:
         - max_tokens
+        - messages
+        - model
         - reasoning_effort
         - response_format
         - seed
+        - stream
         - stream_options
         - temperature
         - top_k

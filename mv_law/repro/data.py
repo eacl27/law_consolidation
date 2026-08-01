@@ -26,6 +26,9 @@ _EXPECTED_CHECKSUM_TARGETS = 2_044
 RETAINED_APPLICATION_MANIFEST_SHA256 = (
     "ebedd3ae4ebfb99a44031938cd81b930f378a777c5a5a7d460ea328262cf044d"
 )
+RETAINED_BLIND_APPLICATION_CLOSURE_SHA256 = (
+    "d803d13db85391afe9879c75255e93d4f8b6ff1af0cacbdc537270234de6d46c"
+)
 RETAINED_EVALUATION_MANIFEST_SHA256 = (
     "c8dcfa3e788d1ff7ee746d893e6126ea66e9cb566ef8787c215c00fcae362e4f"
 )
@@ -60,6 +63,7 @@ def verify_blind_application_bundle(
     application_manifest_path: Path,
     *,
     expected_manifest_sha256: str,
+    expected_closure_sha256: str,
 ) -> dict[str, Any]:
     """Verify only files that blind application is allowed to observe.
 
@@ -70,6 +74,7 @@ def verify_blind_application_bundle(
     """
 
     _require_sha256(expected_manifest_sha256, label="expected application")
+    _require_sha256(expected_closure_sha256, label="expected blind closure")
     if application_manifest_path.is_symlink():
         raise RuntimeError("application manifest must not be a symlink")
     manifest_path = application_manifest_path.resolve()
@@ -131,6 +136,8 @@ def verify_blind_application_bundle(
             sort_keys=True,
         ).encode("utf-8")
     ).hexdigest()
+    if closure_sha256 != expected_closure_sha256:
+        raise RuntimeError("blind application input closure sha256 mismatch")
     return {
         "schema_version": "mv_law_blind_application_verification_v1",
         "bundle_dir": str(manifest_path.parent),
@@ -580,6 +587,7 @@ def _verify_inventory(
 
 __all__ = [
     "RETAINED_APPLICATION_MANIFEST_SHA256",
+    "RETAINED_BLIND_APPLICATION_CLOSURE_SHA256",
     "RETAINED_EVALUATION_MANIFEST_SHA256",
     "RETAINED_INPUT_INVENTORY_SHA256",
     "RETAINED_LAG_MANIFEST_SHA256",

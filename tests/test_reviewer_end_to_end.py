@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,10 @@ from mv_law.application.contracts import Step1WirePlan
 from mv_law.repro.checkpoint import (
     run_checkpointed_application,
     verify_application_seal,
+)
+from mv_law.repro.contract import (
+    build_run_contract,
+    initialize_or_verify_run_contract,
 )
 from mv_law.repro.io import load_model, sha256_file
 from mv_law.repro.models import BlindApplicationManifest
@@ -23,6 +28,7 @@ from mv_law.repro.scoring import (
 )
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+REPOSITORY_ROOT = DATA_DIR.parent
 
 
 class _EmptyPlanRunner:
@@ -72,6 +78,22 @@ def test_mock_application_seals_before_withheld_legacy_scoring(
     application_dir.mkdir()
     assignment_path = application_dir / "window_assignments.json"
     write_assignment_manifest(assignments, assignment_path)
+    contract = build_run_contract(
+        reviewer_config_path=REPOSITORY_ROOT / "configs" / "reviewer.toml",
+        provider_profiles_path=REPOSITORY_ROOT / "configs" / "deepinfra.yaml",
+        application_manifest_path=application_manifest_path,
+        blind_input_closure_sha256="b" * 64,
+        assignments=assignments,
+        provider_locks={"mock": {"profile": "mock-profile"}},
+        response_protocol="bounded_structured_16k_v1",
+        scoring_protocol="legacy_v6_batch_attribution",
+        jobs=1,
+        plan_path_concurrency=1,
+    )
+    initialize_or_verify_run_contract(
+        application_dir=application_dir,
+        contract=contract,
+    )
     runner = _EmptyPlanRunner()
 
     seal = asyncio.run(
@@ -80,7 +102,8 @@ def test_mock_application_seals_before_withheld_legacy_scoring(
             output_dir=application_dir,
             assignments=assignments,
             runners={"mock": runner},
-            contract_sha256="a" * 64,
+            contract_sha256=contract.contract_sha256,
+            input_closure_sha256="b" * 64,
             jobs=1,
             plan_path_concurrency=1,
         )
@@ -89,6 +112,33 @@ def test_mock_application_seals_before_withheld_legacy_scoring(
     assert seal.information_condition == "blind"
     assert verify_application_seal(application_dir) == seal
     assert runner.calls == len(window.source_units)
+
+    seal_path = application_dir / "run_seal.json"
+    original_seal = seal_path.read_text(encoding="utf-8")
+    incomplete_seal = json.loads(original_seal)
+    incomplete_seal["application_reports"] = {}
+    incomplete_seal["application_report_sha256"] = {}
+    seal_path.write_text(
+        json.dumps(incomplete_seal, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="report mapping changed"):
+        verify_application_seal(application_dir)
+    seal_path.write_text(original_seal, encoding="utf-8")
+
+    unexpected = application_dir / "unexpected-after-seal.txt"
+    unexpected.write_text("not sealed\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="artifact inventory changed"):
+        verify_application_seal(application_dir)
+    unexpected.unlink()
+
+    nested_reserved = application_dir / "nested" / "run_seal.json"
+    nested_reserved.parent.mkdir()
+    nested_reserved.write_text("{}\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="artifact inventory changed"):
+        verify_application_seal(application_dir)
+    nested_reserved.unlink()
+    nested_reserved.parent.rmdir()
 
     score_dir = tmp_path / "score"
     summary = score_legacy_sealed_run(
@@ -105,6 +155,55 @@ def test_mock_application_seals_before_withheld_legacy_scoring(
     assert summary["unit_count"] == len(window.source_units)
     assert verify_legacy_score(score_dir) == summary
 
+    nested_score_marker = score_dir / "nested" / "score_completion.json"
+    nested_score_marker.parent.mkdir()
+    nested_score_marker.write_text("{}\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="artifacts changed"):
+        verify_legacy_score(score_dir)
+    nested_score_marker.unlink()
+    nested_score_marker.parent.rmdir()
+
+    changed_evaluation = tmp_path / "changed-evaluation.json"
+    changed_payload = json.loads(
+        (DATA_DIR / "evaluation.json").read_text(encoding="utf-8")
+    )
+    changed_payload["description"] = "changed valid evaluation manifest"
+    changed_evaluation.write_text(
+        json.dumps(changed_payload, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="retained closure"):
+        score_legacy_sealed_run(
+            application_run_dir=application_dir,
+            application_manifest_path=application_manifest_path,
+            evaluation_manifest_path=changed_evaluation,
+            assignment_manifest_path=assignment_path,
+            output_dir=tmp_path / "changed-score",
+        )
+
+    different_assignments = assign_windows(
+        windows=[window],
+        manifest_path=application_manifest_path,
+        blind_manifest_sha256=sha256_file(application_manifest_path),
+        models=(
+            ModelRouteSpec(
+                alias="different",
+                profile="different-profile",
+                max_parallel_requests=1,
+            ),
+        ),
+    )
+    different_assignment_path = tmp_path / "different-assignments.json"
+    write_assignment_manifest(different_assignments, different_assignment_path)
+    with pytest.raises(RuntimeError, match="sealed run contract"):
+        score_legacy_sealed_run(
+            application_run_dir=application_dir,
+            application_manifest_path=application_manifest_path,
+            evaluation_manifest_path=DATA_DIR / "evaluation.json",
+            assignment_manifest_path=different_assignment_path,
+            output_dir=tmp_path / "different-assignment-score",
+        )
+
     # Both completed phases are idempotent and require no additional model call.
     asyncio.run(
         run_checkpointed_application(
@@ -112,7 +211,8 @@ def test_mock_application_seals_before_withheld_legacy_scoring(
             output_dir=application_dir,
             assignments=assignments,
             runners={"mock": runner},
-            contract_sha256="a" * 64,
+            contract_sha256=contract.contract_sha256,
+            input_closure_sha256="b" * 64,
             jobs=1,
             plan_path_concurrency=1,
         )

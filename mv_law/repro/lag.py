@@ -13,6 +13,12 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from mv_law.repro.contract import (
+    canonical_sha256,
+    protocol_file_hashes,
+    runtime_file_hashes,
+)
+from mv_law.repro.data import RETAINED_LAG_MANIFEST_SHA256
 from mv_law.repro.io import load_model, sha256_file
 from mv_law.repro.models import LagManifest
 
@@ -53,6 +59,9 @@ def reproduce_lag(
     *,
     manifest_path: Path,
     output_dir: Path,
+    expected_manifest_sha256: str = RETAINED_LAG_MANIFEST_SHA256,
+    application_seal_sha256: str | None = None,
+    run_contract_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Derive temporal-lag results and publish one atomic output directory.
 
@@ -64,6 +73,9 @@ def reproduce_lag(
         raise FileNotFoundError(manifest_path)
     manifest_path = manifest_path.resolve()
     manifest_sha256 = sha256_file(manifest_path)
+    implementation_sha256 = _implementation_sha256()
+    if manifest_sha256 != expected_manifest_sha256:
+        raise RuntimeError("lag manifest differs from the retained closure")
     if output_dir.is_symlink():
         raise RuntimeError(f"lag output directory must not be a symlink: {output_dir}")
     output_dir = output_dir.resolve()
@@ -73,7 +85,9 @@ def reproduce_lag(
         if any(output_dir.iterdir()):
             return _verify_completed_lag(
                 output_dir,
-                expected_manifest_sha256=manifest_sha256,
+                expected_manifest_sha256=expected_manifest_sha256,
+                expected_application_seal_sha256=application_seal_sha256,
+                expected_run_contract_sha256=run_contract_sha256,
             )
 
     manifest = load_model(manifest_path, LagManifest)
@@ -85,6 +99,13 @@ def reproduce_lag(
     summary, rows = _derive_lag(
         manifest=manifest,
         manifest_sha256=manifest_sha256,
+    )
+    summary.update(
+        {
+            "application_seal_sha256": application_seal_sha256,
+            "run_contract_sha256": run_contract_sha256,
+            "implementation_sha256": implementation_sha256,
+        }
     )
 
     output_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -101,6 +122,9 @@ def reproduce_lag(
             "schema_version": _LAG_COMPLETION_SCHEMA,
             "lag_manifest_sha256": manifest_sha256,
             "lag_protocol": _LAG_PROTOCOL,
+            "application_seal_sha256": application_seal_sha256,
+            "run_contract_sha256": run_contract_sha256,
+            "implementation_sha256": implementation_sha256,
             "artifact_sha256": _artifact_hashes(
                 staging,
                 excluded={"lag_completion.json"},
@@ -125,7 +149,9 @@ def reproduce_lag(
 def verify_lag_result(
     output_dir: Path,
     *,
-    expected_manifest_sha256: str | None = None,
+    expected_manifest_sha256: str = RETAINED_LAG_MANIFEST_SHA256,
+    expected_application_seal_sha256: str | None = None,
+    expected_run_contract_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Verify a completed lag result and return its summary."""
 
@@ -134,6 +160,8 @@ def verify_lag_result(
     return _verify_completed_lag(
         output_dir.resolve(),
         expected_manifest_sha256=expected_manifest_sha256,
+        expected_application_seal_sha256=expected_application_seal_sha256,
+        expected_run_contract_sha256=expected_run_contract_sha256,
     )
 
 
@@ -318,7 +346,9 @@ def _distribution(values: Sequence[int]) -> dict[str, int | float | None]:
 def _verify_completed_lag(
     output_dir: Path,
     *,
-    expected_manifest_sha256: str | None,
+    expected_manifest_sha256: str,
+    expected_application_seal_sha256: str | None,
+    expected_run_contract_sha256: str | None,
 ) -> dict[str, Any]:
     completion_path = output_dir / "lag_completion.json"
     if not completion_path.is_file() or completion_path.is_symlink():
@@ -330,12 +360,23 @@ def _verify_completed_lag(
         raise RuntimeError("lag completion marker has the wrong schema")
     if completion.get("lag_protocol") != _LAG_PROTOCOL:
         raise RuntimeError("lag completion marker has the wrong protocol")
+    if completion.get("implementation_sha256") != _implementation_sha256():
+        raise RuntimeError("lag result was produced by a different implementation")
+    if (
+        expected_application_seal_sha256 is not None
+        and completion.get("application_seal_sha256")
+        != expected_application_seal_sha256
+    ):
+        raise RuntimeError("lag result belongs to a different application seal")
+    if (
+        expected_run_contract_sha256 is not None
+        and completion.get("run_contract_sha256")
+        != expected_run_contract_sha256
+    ):
+        raise RuntimeError("lag result belongs to a different run contract")
     manifest_sha256 = completion.get("lag_manifest_sha256")
     _require_sha256(manifest_sha256, label="lag completion manifest")
-    if (
-        expected_manifest_sha256 is not None
-        and manifest_sha256 != expected_manifest_sha256
-    ):
+    if manifest_sha256 != expected_manifest_sha256:
         raise FileExistsError(
             f"lag output directory belongs to a different manifest: {output_dir}"
         )
@@ -356,9 +397,28 @@ def _verify_completed_lag(
         raise RuntimeError("lag summary has the wrong protocol")
     if summary.get("lag_manifest_sha256") != manifest_sha256:
         raise RuntimeError("lag summary is bound to a different manifest")
+    for field in (
+        "application_seal_sha256",
+        "run_contract_sha256",
+        "implementation_sha256",
+    ):
+        if summary.get(field) != completion.get(field):
+            raise RuntimeError("lag summary binding differs from completion")
     _verify_summary_arithmetic(summary)
     _verify_csv(output_dir / "lag_cases.csv", summary=summary)
     return summary
+
+
+def _implementation_sha256() -> str:
+    repository_config = (
+        Path(__file__).resolve().parents[2] / "configs" / "reviewer.toml"
+    )
+    return canonical_sha256(
+        {
+            "protocol_files_sha256": protocol_file_hashes(),
+            "runtime_files_sha256": runtime_file_hashes(repository_config),
+        }
+    )
 
 
 def _verify_summary_arithmetic(summary: Mapping[str, Any]) -> None:
@@ -432,8 +492,9 @@ def _artifact_hashes(root: Path, *, excluded: set[str]) -> dict[str, str]:
     for path in sorted(root.rglob("*")):
         if path.is_symlink():
             raise RuntimeError(f"lag output contains a symlink: {path}")
-        if path.is_file() and path.name not in excluded:
-            artifacts[path.relative_to(root).as_posix()] = sha256_file(path)
+        relative = path.relative_to(root).as_posix()
+        if path.is_file() and relative not in excluded:
+            artifacts[relative] = sha256_file(path)
     return artifacts
 
 

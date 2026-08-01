@@ -24,6 +24,7 @@ def _repo(tmp_path: Path, files: dict[str, str] | None = None) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
     _git(root, "add", ".")
+    _git(root, "commit", "-m", "Initial reviewer release")
     return root
 
 
@@ -50,6 +51,13 @@ def test_rejects_non_main_branch(tmp_path: Path) -> None:
     assert "branch" in _codes(root)
 
 
+def test_rejects_additional_local_branch(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _git(root, "branch", "experiment")
+
+    assert "branch_set" in _codes(root)
+
+
 def test_rejects_any_remote(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _git(root, "remote", "add", "origin", "https://example.invalid/reviewer.git")
@@ -57,10 +65,24 @@ def test_rejects_any_remote(tmp_path: Path) -> None:
     assert "remote" in _codes(root)
 
 
+def test_content_only_mode_does_not_mask_content_findings(tmp_path: Path) -> None:
+    root = _repo(tmp_path, {"copied/application/run_seal.json": "{}\n"})
+    _git(root, "remote", "add", "origin", "https://example.invalid/reviewer.git")
+
+    findings = audit_repository(root, check_topology=False)
+
+    assert {finding.code for finding in findings} == {"tracked_output"}
+
+
 @pytest.mark.parametrize(
     ("relative", "expected"),
     [
         ("results/score.json", "tracked_output"),
+        ("publication/score/score_summary.json", "tracked_output"),
+        ("publication/lag/lag_cases.csv", "tracked_output"),
+        ("publication/application/run_seal.json", "tracked_output"),
+        ("publication/application/windows/x/completion.json", "tracked_output"),
+        ("publication/telemetry/qwen.jsonl", "tracked_output"),
         (".pytest_cache/state", "tracked_cache"),
         (".env", "tracked_secret"),
         ("keys/reviewer.pem", "tracked_secret"),

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import tomllib
 from pathlib import Path
 from typing import Literal
@@ -79,7 +80,9 @@ def _resolve_relative(base: Path, raw: str) -> Path:
     candidate = Path(raw)
     if candidate.is_absolute():
         raise ValueError("reviewer configuration paths must be relative")
-    resolved = (base / candidate).resolve()
+    # Normalize lexically without touching the target. In particular, loading
+    # an application config must not stat withheld evaluation or lag inputs.
+    resolved = Path(os.path.abspath(base / candidate))
     try:
         resolved.relative_to(base.parent.resolve())
     except ValueError as exc:

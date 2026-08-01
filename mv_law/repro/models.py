@@ -217,7 +217,9 @@ class RunSeal(BaseModel):
     schema_version: Literal["mv_law_run_seal_v1"] = "mv_law_run_seal_v1"
     information_condition: Literal["blind"]
     llm_profile: str = Field(min_length=1)
-    input_manifest_sha256: str
+    input_manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    input_closure_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    run_contract_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     application_reports: dict[str, str]
     application_report_sha256: dict[str, str]
     artifact_sha256: dict[str, str]

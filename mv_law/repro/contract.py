@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
@@ -24,11 +26,13 @@ class RunContract(BaseModel):
     response_protocol: Literal["bounded_structured_16k_v1"]
     scoring_protocol: Literal["legacy_v6_batch_attribution"]
     application_manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    blind_input_closure_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     reviewer_config_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     provider_profiles_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     assignment_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     provider_locks: dict[str, dict[str, Any]]
     protocol_files_sha256: dict[str, str]
+    runtime_files_sha256: dict[str, str]
     jobs: int = Field(gt=0)
     plan_path_concurrency: int = Field(gt=0)
     contract_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -48,6 +52,7 @@ def build_run_contract(
     reviewer_config_path: Path,
     provider_profiles_path: Path,
     application_manifest_path: Path,
+    blind_input_closure_sha256: str,
     assignments: WindowAssignmentManifest,
     provider_locks: Mapping[str, Mapping[str, Any]],
     response_protocol: str,
@@ -64,6 +69,7 @@ def build_run_contract(
         "response_protocol": response_protocol,
         "scoring_protocol": scoring_protocol,
         "application_manifest_sha256": sha256_file(application_manifest_path),
+        "blind_input_closure_sha256": blind_input_closure_sha256,
         "reviewer_config_sha256": sha256_file(reviewer_config_path),
         "provider_profiles_sha256": sha256_file(provider_profiles_path),
         "assignment_sha256": assignments.assignment_sha256,
@@ -71,6 +77,7 @@ def build_run_contract(
             alias: dict(lock) for alias, lock in sorted(provider_locks.items())
         },
         "protocol_files_sha256": protocol_file_hashes(),
+        "runtime_files_sha256": runtime_file_hashes(reviewer_config_path),
         "jobs": jobs,
         "plan_path_concurrency": plan_path_concurrency,
     }
@@ -107,8 +114,32 @@ def initialize_or_verify_run_contract(
             "application directory contains state without a run contract: "
             + ", ".join(sorted(unexpected)[:5])
         )
-    path.write_text(contract.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    _atomic_write_contract(path, contract)
     return path
+
+
+def _atomic_write_contract(path: Path, contract: RunContract) -> None:
+    encoded = (contract.model_dump_json(indent=2) + "\n").encode("utf-8")
+    descriptor, temporary_name = tempfile.mkstemp(
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(encoded)
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary.replace(path)
+        directory_descriptor = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_descriptor)
+        finally:
+            os.close(directory_descriptor)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def load_run_contract(path: Path) -> RunContract:
@@ -131,6 +162,23 @@ def protocol_file_hashes() -> dict[str, str]:
     return hashes
 
 
+def runtime_file_hashes(reviewer_config_path: Path) -> dict[str, str]:
+    """Bind dependency/build inputs assumed by the documented clone workflow."""
+
+    repository_root = reviewer_config_path.resolve().parent.parent
+    paths = {
+        "pyproject.toml": repository_root / "pyproject.toml",
+        "uv.lock": repository_root / "uv.lock",
+    }
+    missing = [name for name, path in paths.items() if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(
+            "run contract requires repository runtime files: "
+            + ", ".join(sorted(missing))
+        )
+    return {name: sha256_file(path) for name, path in sorted(paths.items())}
+
+
 def canonical_sha256(payload: Any) -> str:
     encoded = json.dumps(
         payload,
@@ -148,4 +196,5 @@ __all__ = [
     "initialize_or_verify_run_contract",
     "load_run_contract",
     "protocol_file_hashes",
+    "runtime_file_hashes",
 ]

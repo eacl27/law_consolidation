@@ -46,7 +46,4 @@ jobs:
         run: uv run --frozen python -m build
 
       - name: Audit the publication tree
-        run: |
-          git checkout -B main
-          git remote | while read -r remote; do git remote remove "$remote"; done
-          uv run --frozen python scripts/release_audit.py
+        run: uv run --frozen python scripts/release_audit.py --content-only

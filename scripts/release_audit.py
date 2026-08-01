@@ -39,11 +39,30 @@ _OUTPUT_COMPONENTS = frozenset(
         "outputs",
         "prediction",
         "predictions",
+        "responses",
         "result",
         "results",
         "run",
         "runs",
+        "score",
+        "lag",
+        "telemetry",
         "wandb",
+    }
+)
+_RUNTIME_OUTPUT_NAMES = frozenset(
+    {
+        "application_provenance_report.json",
+        "completion.json",
+        "lag_cases.csv",
+        "lag_completion.json",
+        "lag_summary.json",
+        "run_contract.json",
+        "run_seal.json",
+        "score_completion.json",
+        "score_summary.json",
+        "token_usage_summary.json",
+        "window_assignments.json",
     }
 )
 _SECRET_NAMES = frozenset(
@@ -189,6 +208,17 @@ def _path_findings(entry: TrackedEntry) -> Iterable[Finding]:
             entry.path,
             "generated output/result content must not be released",
         )
+    if not is_source_data and (
+        basename in _RUNTIME_OUTPUT_NAMES
+        or basename.endswith(".doctor.json")
+        or basename.endswith(".health.json")
+        or basename.endswith(".token_usage.json")
+    ):
+        yield Finding(
+            "tracked_output",
+            entry.path,
+            "generated MV-Law runtime artifact must not be released",
+        )
 
     if (
         basename in _SECRET_NAMES
@@ -289,44 +319,72 @@ def _content_findings(path: Path, entry: TrackedEntry) -> Iterable[Finding]:
                 )
 
 
-def audit_repository(root: Path) -> list[Finding]:
+def audit_repository(
+    root: Path,
+    *,
+    check_topology: bool = True,
+) -> list[Finding]:
     """Return every detected release-policy violation, sorted deterministically."""
 
     root = root.resolve()
     findings: list[Finding] = []
     try:
-        branch_result = _git(
-            root,
-            "symbolic-ref",
-            "--quiet",
-            "--short",
-            "HEAD",
-            allow_failure=True,
-        )
-        if branch_result.returncode:
-            findings.append(
-                Finding("branch", ".", "HEAD is detached; release branch must be main")
+        if check_topology:
+            branch_result = _git(
+                root,
+                "symbolic-ref",
+                "--quiet",
+                "--short",
+                "HEAD",
+                allow_failure=True,
             )
-        else:
-            branch = branch_result.stdout.decode("utf-8", errors="replace").strip()
-            if branch != "main":
+            if branch_result.returncode:
                 findings.append(
                     Finding(
                         "branch",
                         ".",
-                        f"release branch must be main, found {branch!r}",
+                        "HEAD is detached; release branch must be main",
+                    )
+                )
+            else:
+                branch = branch_result.stdout.decode("utf-8", errors="replace").strip()
+                if branch != "main":
+                    findings.append(
+                        Finding(
+                            "branch",
+                            ".",
+                            f"release branch must be main, found {branch!r}",
+                        )
+                    )
+
+            local_branches = (
+                _git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+                .stdout.decode("utf-8", errors="replace")
+                .splitlines()
+            )
+            if sorted(local_branches) != ["main"]:
+                findings.append(
+                    Finding(
+                        "branch_set",
+                        ".git/refs/heads",
+                        "release checkout must contain exactly one local branch "
+                        f"named 'main', found {sorted(local_branches)!r}",
                     )
                 )
 
-        remotes = _git(root, "remote").stdout.decode("utf-8", errors="replace").split()
-        for remote in sorted(remotes):
-            findings.append(
-                Finding(
-                    "remote",
-                    ".git/config",
-                    f"Git remote {remote!r} must be removed",
-                )
+            remotes = (
+                _git(root, "remote")
+                .stdout.decode("utf-8", errors="replace")
+                .split()
             )
+            for remote in sorted(remotes):
+                findings.append(
+                    Finding(
+                        "remote",
+                        ".git/config",
+                        f"Git remote {remote!r} must be removed",
+                    )
+                )
 
         entries = _tracked_entries(root)
     except (GitAuditError, OSError) as exc:
@@ -369,21 +427,28 @@ def _parser() -> argparse.ArgumentParser:
         default=Path(__file__).resolve().parents[1],
         help="repository root (default: parent of scripts/)",
     )
+    parser.add_argument(
+        "--content-only",
+        action="store_true",
+        help="skip branch/remote topology checks (for detached CI checkouts)",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    findings = audit_repository(args.root)
+    findings = audit_repository(args.root, check_topology=not args.content_only)
     if findings:
         print(f"release audit failed with {len(findings)} finding(s):")
         for finding in findings:
             print(f"  {finding.render()}")
         return 1
-    print(
-        "release audit passed: main branch, no remotes, "
-        "and tracked release content is safe"
+    scope = (
+        "tracked release content is safe"
+        if args.content_only
+        else "only main branch, no remotes, and tracked release content is safe"
     )
+    print(f"release audit passed: {scope}")
     return 0
 
 

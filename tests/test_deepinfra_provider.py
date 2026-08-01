@@ -64,6 +64,7 @@ def _request() -> dict[str, Any]:
 
 def _success(value: int = 7) -> dict[str, Any]:
     return {
+        "model": "Qwen/Qwen3.6-35B-A3B",
         "choices": [
             {
                 "finish_reason": "stop",
@@ -112,6 +113,53 @@ def test_shipped_profiles_pin_model_caps_sampling_and_parallel_options() -> None
         "extra_body": {"top_k": 20, "reasoning_effort": "none"},
     }
     assert all(deployment.api_base is None for deployment in parallel_4.deployments)
+
+
+def test_custom_model_may_advertise_a_larger_cap_and_fewer_optional_fields() -> None:
+    raw = _profile().model_dump(mode="python")
+    raw["deepinfra_model_spec"]["max_output_tokens"] = 32_768
+    raw["deepinfra_model_spec"]["required_openai_input_fields"] = (
+        "max_tokens",
+        "messages",
+        "model",
+        "response_format",
+        "seed",
+        "stream",
+        "stream_options",
+        "temperature",
+        "top_p",
+    )
+    raw["request_params"].pop("extra_body")
+
+    profile = LLMProviderProfile.model_validate(raw)
+
+    assert profile.max_output_tokens == 16_384
+    assert profile.deepinfra_model_spec is not None
+    assert profile.deepinfra_model_spec.max_output_tokens == 32_768
+    assert "extra_body" not in profile.request_params
+
+
+def test_custom_model_must_declare_every_runtime_request_capability() -> None:
+    raw = _profile().model_dump(mode="python")
+    raw["deepinfra_model_spec"]["required_openai_input_fields"] = (
+        "max_tokens",
+        "messages",
+        "model",
+        "response_format",
+        "stream",
+        "stream_options",
+    )
+
+    with pytest.raises(ValueError, match="every field sent at runtime"):
+        LLMProviderProfile.model_validate(raw)
+
+
+def test_custom_model_capability_cannot_be_below_reviewer_request_cap() -> None:
+    raw = _profile().model_dump(mode="python")
+    raw["deepinfra_model_spec"]["max_output_tokens"] = 8_192
+
+    with pytest.raises(ValueError, match="advertised model output capability"):
+        LLMProviderProfile.model_validate(raw)
 
 
 def test_request_uses_fixed_https_endpoint_exact_pin_and_injected_secret() -> None:
@@ -197,6 +245,7 @@ def test_output_cap_is_one_shot_and_never_escalated_or_continued() -> None:
         nonlocal calls
         calls += 1
         return {
+            "model": "Qwen/Qwen3.6-35B-A3B",
             "choices": [{"finish_reason": "length", "message": {"content": "{}"}}],
             "usage": {
                 "prompt_tokens": 20,
@@ -213,6 +262,21 @@ def test_output_cap_is_one_shot_and_never_escalated_or_continued() -> None:
     with pytest.raises(LLMStructuredResponseError, match="one-shot"):
         asyncio.run(client.run_structured_messages(**_request()))
     assert calls == 1
+
+
+def test_response_from_a_different_model_is_rejected() -> None:
+    async def completion(**_kwargs: Any) -> dict[str, Any]:
+        response = _success()
+        response["model"] = "Vendor/Unexpected-Model"
+        return response
+
+    client = ProviderStructuredLLM(
+        profile=_profile(),
+        completion_callable=completion,
+        environ={"DEEPINFRA_TOKEN": "secret"},
+    )
+    with pytest.raises(LLMProviderConfigurationError, match="response model"):
+        asyncio.run(client.run_structured_messages(**_request()))
 
 
 def test_retries_only_retryable_status_and_honors_retry_after() -> None:

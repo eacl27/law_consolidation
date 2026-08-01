@@ -38,14 +38,19 @@ class DeepInfraModelSpec(BaseModel):
     model: str = Field(min_length=1)
     version: str = Field(min_length=1)
     context_window: int = Field(gt=0)
-    max_output_tokens: int = Field(gt=0, le=16_384)
+    # Provider-advertised capability. The reviewer request cap is the separate
+    # LLMProviderProfile.max_output_tokens and remains fixed at 16,384.
+    max_output_tokens: int = Field(gt=0)
     quantization: str | None = Field(default=None, min_length=1)
     required_tags: tuple[str, ...] = ()
     required_openai_input_fields: tuple[str, ...] = (
         "max_tokens",
+        "messages",
+        "model",
         "reasoning_effort",
         "response_format",
         "seed",
+        "stream",
         "stream_options",
         "temperature",
         "top_k",

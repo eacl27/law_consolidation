@@ -10,18 +10,25 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
-from mv_law.llm import StructuredLLM, output_schema_sha256
+from mv_law.llm import (
+    LLMStructuredResponseError,
+    StructuredLLM,
+    output_schema_sha256,
+    structured_request_fingerprint,
+)
 
 TModel = TypeVar("TModel", bound=BaseModel)
-_JOURNAL_SCHEMA = "mv_law_structured_response_journal_v1"
+_JOURNAL_SCHEMA = "mv_law_structured_response_journal_v2"
 
 
 class JournalingStructuredLLM:
-    """Content-addressed, contract-bound replay for accepted structured calls.
+    """Content-addressed replay for accepted responses and terminal model outcomes.
 
     The journal is operational state in an ignored run directory. It never
     crosses model, prompt, input, or protocol contracts, and an entry is made
-    durable only after the response validates against the requested schema.
+    durable only after the response validates or the provider reaches a terminal
+    structured-response outcome. Transport, configuration, and cancellation
+    errors are never journaled.
     """
 
     def __init__(
@@ -52,6 +59,15 @@ class JournalingStructuredLLM:
         timeout_override_seconds: float | None = None,
         logical_request_id: str | None = None,
     ) -> TModel:
+        telemetry_fingerprint = structured_request_fingerprint(
+            role=role,
+            extractor_name=extractor_name,
+            step_name=step_name,
+            prompt_name=prompt_name,
+            prompt_version=prompt_version,
+            messages=messages,
+            output_type=output_type,
+        )
         request = {
             "contract_sha256": self._contract_sha256,
             "model_alias": self._model_alias,
@@ -63,6 +79,11 @@ class JournalingStructuredLLM:
             "messages": messages,
             "output_schema_sha256": output_schema_sha256(output_type),
             "logical_request_id": logical_request_id,
+            "timeout_override_seconds": timeout_override_seconds,
+            "telemetry_fingerprint": telemetry_fingerprint,
+            "telemetry_request_id": (
+                logical_request_id or f"llmreq-{telemetry_fingerprint}"
+            ),
         }
         request_sha256 = _canonical_sha256(request)
         lock = await self._lock_for(request_sha256)
@@ -76,17 +97,33 @@ class JournalingStructuredLLM:
                     output_type=output_type,
                 )
 
-            response = await self._runner.run_structured_messages(
-                role=role,
-                extractor_name=extractor_name,
-                step_name=step_name,
-                prompt_name=prompt_name,
-                prompt_version=prompt_version,
-                messages=messages,
-                output_type=output_type,
-                timeout_override_seconds=timeout_override_seconds,
-                logical_request_id=logical_request_id,
-            )
+            try:
+                response = await self._runner.run_structured_messages(
+                    role=role,
+                    extractor_name=extractor_name,
+                    step_name=step_name,
+                    prompt_name=prompt_name,
+                    prompt_version=prompt_version,
+                    messages=messages,
+                    output_type=output_type,
+                    timeout_override_seconds=timeout_override_seconds,
+                    logical_request_id=logical_request_id,
+                )
+            except LLMStructuredResponseError as exc:
+                error = {
+                    "type": "LLMStructuredResponseError",
+                    "message": str(exc),
+                }
+                payload = {
+                    "schema_version": _JOURNAL_SCHEMA,
+                    "request_sha256": request_sha256,
+                    "request": request,
+                    "outcome": "structured_error",
+                    "error": error,
+                    "error_sha256": _canonical_sha256(error),
+                }
+                _atomic_write_json(entry_path, payload)
+                raise
             validated = (
                 response
                 if isinstance(response, output_type)
@@ -96,6 +133,7 @@ class JournalingStructuredLLM:
                 "schema_version": _JOURNAL_SCHEMA,
                 "request_sha256": request_sha256,
                 "request": request,
+                "outcome": "response",
                 "response": validated.model_dump(mode="json"),
                 "response_sha256": _canonical_sha256(
                     validated.model_dump(mode="json")
@@ -134,14 +172,135 @@ class JournalingStructuredLLM:
             or payload.get("schema_version") != _JOURNAL_SCHEMA
             or payload.get("request_sha256") != request_sha256
             or payload.get("request") != request
-            or not isinstance(payload.get("response"), dict)
-            or payload.get("response_sha256")
-            != _canonical_sha256(payload["response"])
         ):
             raise RuntimeError(
                 f"structured-response journal entry changed: {entry_path}"
             )
-        return output_type.model_validate(payload["response"])
+        outcome = payload.get("outcome")
+        if outcome == "response":
+            response = payload.get("response")
+            if (
+                not isinstance(response, dict)
+                or payload.get("response_sha256") != _canonical_sha256(response)
+            ):
+                raise RuntimeError(
+                    f"structured-response journal entry changed: {entry_path}"
+                )
+            return output_type.model_validate(response)
+        if outcome == "structured_error":
+            error = payload.get("error")
+            if (
+                not isinstance(error, dict)
+                or error.get("type") != "LLMStructuredResponseError"
+                or not isinstance(error.get("message"), str)
+                or payload.get("error_sha256") != _canonical_sha256(error)
+            ):
+                raise RuntimeError(
+                    f"structured-response journal entry changed: {entry_path}"
+                )
+            raise LLMStructuredResponseError(error["message"])
+        raise RuntimeError(f"structured-response journal entry changed: {entry_path}")
+
+
+def load_journaled_telemetry_outcomes(
+    *,
+    journal_dir: Path,
+    contract_sha256: str,
+    model_alias: str,
+) -> list[dict[str, str]]:
+    """Validate every durable journal entry and return telemetry obligations."""
+
+    contract_sha256 = _require_sha256(contract_sha256)
+    model_alias = _require_nonblank(model_alias, "model_alias")
+    if journal_dir.is_symlink() or not journal_dir.is_dir():
+        raise RuntimeError(
+            f"structured-response journal directory is unavailable: {journal_dir}"
+        )
+    outcomes: list[dict[str, str]] = []
+    seen_requests: set[tuple[str, str]] = set()
+    for path in sorted(journal_dir.rglob("*")):
+        if path.is_symlink():
+            raise RuntimeError(f"unsafe structured-response journal path: {path}")
+        if not path.is_file():
+            continue
+        if path.suffix != ".json":
+            raise RuntimeError(f"unexpected structured-response journal file: {path}")
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise RuntimeError(
+                f"invalid structured-response journal entry: {path}"
+            ) from exc
+        request = payload.get("request") if isinstance(payload, dict) else None
+        request_sha256 = (
+            payload.get("request_sha256") if isinstance(payload, dict) else None
+        )
+        if (
+            not isinstance(request, dict)
+            or payload.get("schema_version") != _JOURNAL_SCHEMA
+            or request_sha256 != _canonical_sha256(request)
+            or path.stem != request_sha256
+            or path.parent.name != request_sha256[:2]
+            or request.get("contract_sha256") != contract_sha256
+            or request.get("model_alias") != model_alias
+        ):
+            raise RuntimeError(f"structured-response journal entry changed: {path}")
+        telemetry_request_id = request.get("telemetry_request_id")
+        telemetry_fingerprint = request.get("telemetry_fingerprint")
+        logical_request_id = request.get("logical_request_id")
+        if (
+            not isinstance(telemetry_request_id, str)
+            or not telemetry_request_id
+            or not isinstance(telemetry_fingerprint, str)
+            or len(telemetry_fingerprint) != 64
+            or any(
+                character not in "0123456789abcdef"
+                for character in telemetry_fingerprint
+            )
+            or telemetry_request_id
+            != (logical_request_id or f"llmreq-{telemetry_fingerprint}")
+        ):
+            raise RuntimeError(f"structured-response journal entry changed: {path}")
+        identity = (telemetry_request_id, telemetry_fingerprint)
+        if identity in seen_requests:
+            raise RuntimeError(f"duplicate structured-response journal entry: {path}")
+        seen_requests.add(identity)
+        outcome = payload.get("outcome")
+        if outcome == "response":
+            response = payload.get("response")
+            if (
+                not isinstance(response, dict)
+                or payload.get("response_sha256") != _canonical_sha256(response)
+            ):
+                raise RuntimeError(
+                    f"structured-response journal entry changed: {path}"
+                )
+            terminal_outcome = "success"
+            error_classification = ""
+        elif outcome == "structured_error":
+            error = payload.get("error")
+            if (
+                not isinstance(error, dict)
+                or error.get("type") != "LLMStructuredResponseError"
+                or not isinstance(error.get("message"), str)
+                or payload.get("error_sha256") != _canonical_sha256(error)
+            ):
+                raise RuntimeError(
+                    f"structured-response journal entry changed: {path}"
+                )
+            terminal_outcome = "error"
+            error_classification = "structured_response"
+        else:
+            raise RuntimeError(f"structured-response journal entry changed: {path}")
+        outcomes.append(
+            {
+                "request_id": telemetry_request_id,
+                "fingerprint": telemetry_fingerprint,
+                "logical_outcome": terminal_outcome,
+                "error_classification": error_classification,
+            }
+        )
+    return outcomes
 
 
 def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -196,4 +355,4 @@ def _require_nonblank(value: str, label: str) -> str:
     return normalized
 
 
-__all__ = ["JournalingStructuredLLM"]
+__all__ = ["JournalingStructuredLLM", "load_journaled_telemetry_outcomes"]

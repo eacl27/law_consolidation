@@ -20,6 +20,13 @@ from mv_law.matcher_graph.application_provenance.application_metrics import (
 )
 from mv_law.matcher_graph.application_provenance.models import ApplicationRunResult
 from mv_law.repro.checkpoint import verify_application_seal
+from mv_law.repro.contract import (
+    canonical_sha256,
+    load_run_contract,
+    protocol_file_hashes,
+    runtime_file_hashes,
+)
+from mv_law.repro.data import RETAINED_EVALUATION_MANIFEST_SHA256
 from mv_law.repro.io import load_model, resolve_manifest_path, sha256_file
 from mv_law.repro.models import (
     BlindApplicationManifest,
@@ -47,6 +54,7 @@ def score_legacy_sealed_run(
     evaluation_manifest_path: Path,
     assignment_manifest_path: Path,
     output_dir: Path,
+    expected_evaluation_manifest_sha256: str = RETAINED_EVALUATION_MANIFEST_SHA256,
 ) -> dict[str, Any]:
     """Score only after the blind application seal verifies completely."""
 
@@ -54,6 +62,21 @@ def score_legacy_sealed_run(
     output_dir = output_dir.resolve()
     seal = verify_application_seal(application_run_dir)
     seal_sha256 = sha256_file(application_run_dir / "run_seal.json")
+    implementation_sha256 = _implementation_sha256()
+    contract = load_run_contract(application_run_dir / "run_contract.json")
+    repository_config = (
+        Path(__file__).resolve().parents[2] / "configs" / "reviewer.toml"
+    )
+    if (
+        contract.contract_sha256 != seal.run_contract_sha256
+        or contract.scoring_protocol != _SCORING_PROTOCOL
+        or contract.protocol_files_sha256 != protocol_file_hashes()
+        or contract.runtime_files_sha256
+        != runtime_file_hashes(repository_config)
+    ):
+        raise RuntimeError(
+            "scoring implementation differs from the sealed run contract"
+        )
 
     application_manifest_path = application_manifest_path.resolve()
     if sha256_file(application_manifest_path) != seal.input_manifest_sha256:
@@ -66,18 +89,30 @@ def score_legacy_sealed_run(
     # Evaluation material is deliberately loaded only after the two checks above.
     evaluation_manifest_path = evaluation_manifest_path.resolve()
     evaluation_sha256 = sha256_file(evaluation_manifest_path)
+    if evaluation_sha256 != expected_evaluation_manifest_sha256:
+        raise RuntimeError("evaluation manifest differs from the retained closure")
     evaluation = load_model(evaluation_manifest_path, ScoringManifest)
     assignments = load_assignment_manifest(assignment_manifest_path.resolve())
+    if assignments.assignment_sha256 != contract.assignment_sha256:
+        raise RuntimeError("scoring assignment differs from the sealed run contract")
 
     expected_binding = {
         "application_seal_sha256": seal_sha256,
+        "run_contract_sha256": seal.run_contract_sha256,
         "application_manifest_sha256": seal.input_manifest_sha256,
         "evaluation_manifest_sha256": evaluation_sha256,
         "assignment_sha256": assignments.assignment_sha256,
         "scoring_protocol": _SCORING_PROTOCOL,
+        "implementation_sha256": implementation_sha256,
     }
     if output_dir.exists() and any(output_dir.iterdir()):
-        return _verify_completed_score(output_dir, expected_binding=expected_binding)
+        return _verify_completed_score(
+            output_dir,
+            expected_binding=expected_binding,
+            expected_evaluation_manifest_sha256=(
+                expected_evaluation_manifest_sha256
+            ),
+        )
 
     score_by_key = {
         (window.law.lower(), window.from_date, window.to_date): window
@@ -98,6 +133,7 @@ def score_legacy_sealed_run(
         status_counts: Counter[str] = Counter()
         metrics_by_law: dict[str, dict[str, Any]] = {}
         model_windows: dict[str, list[Any]] = defaultdict(list)
+        scored_assignment_keys: list[str] = []
         scored_window_count = 0
         scored_unit_count = 0
 
@@ -144,10 +180,15 @@ def score_legacy_sealed_run(
                         f"model assignment missing during scoring: {assignment_key}"
                     ) from exc
                 model_windows[assignment.model_alias].append(window_report)
+                scored_assignment_keys.append(assignment_key)
                 scored_window_count += 1
                 scored_unit_count += len(window_trace.path_traces)
                 status_counts.update(trace.status for trace in window_trace.path_traces)
 
+        if Counter(scored_assignment_keys) != Counter(assignment_by_key.keys()):
+            raise RuntimeError(
+                "scored application windows differ from the assignment cohort"
+            )
         model_summaries = {
             alias: {
                 "window_count": len(windows),
@@ -163,9 +204,11 @@ def score_legacy_sealed_run(
             "information_condition": "blind",
             "mixed_model_run": len(model_summaries) > 1,
             "application_seal_sha256": seal_sha256,
+            "run_contract_sha256": seal.run_contract_sha256,
             "application_manifest_sha256": seal.input_manifest_sha256,
             "evaluation_manifest_sha256": evaluation_sha256,
             "assignment_sha256": assignments.assignment_sha256,
+            "implementation_sha256": implementation_sha256,
             "window_count": scored_window_count,
             "unit_count": scored_unit_count,
             "application_status_counts": dict(sorted(status_counts.items())),
@@ -198,11 +241,35 @@ def score_legacy_sealed_run(
         raise
 
 
-def verify_legacy_score(output_dir: Path) -> dict[str, Any]:
+def verify_legacy_score(
+    output_dir: Path,
+    *,
+    expected_evaluation_manifest_sha256: str = RETAINED_EVALUATION_MANIFEST_SHA256,
+    expected_application_seal_sha256: str | None = None,
+    expected_assignment_sha256: str | None = None,
+) -> dict[str, Any]:
     output_dir = output_dir.resolve()
     completion = _load_json(output_dir / "score_completion.json")
     if completion.get("schema_version") != _SCORE_COMPLETION_SCHEMA:
         raise RuntimeError("legacy score completion marker has the wrong schema")
+    if completion.get("implementation_sha256") != _implementation_sha256():
+        raise RuntimeError("legacy score was produced by a different implementation")
+    if (
+        completion.get("evaluation_manifest_sha256")
+        != expected_evaluation_manifest_sha256
+    ):
+        raise RuntimeError("legacy score uses a different evaluation manifest")
+    if (
+        expected_application_seal_sha256 is not None
+        and completion.get("application_seal_sha256")
+        != expected_application_seal_sha256
+    ):
+        raise RuntimeError("legacy score belongs to a different application seal")
+    if (
+        expected_assignment_sha256 is not None
+        and completion.get("assignment_sha256") != expected_assignment_sha256
+    ):
+        raise RuntimeError("legacy score belongs to a different assignment")
     expected_artifacts = completion.get("artifact_sha256")
     if not isinstance(expected_artifacts, dict):
         raise RuntimeError("legacy score completion marker lacks an inventory")
@@ -215,6 +282,16 @@ def verify_legacy_score(output_dir: Path) -> dict[str, Any]:
     summary = _load_json(output_dir / "score_summary.json")
     if summary.get("scoring_protocol") != _SCORING_PROTOCOL:
         raise RuntimeError("legacy score summary protocol changed")
+    binding_fields = (
+        "application_seal_sha256",
+        "run_contract_sha256",
+        "application_manifest_sha256",
+        "evaluation_manifest_sha256",
+        "assignment_sha256",
+        "implementation_sha256",
+    )
+    if any(summary.get(field) != completion.get(field) for field in binding_fields):
+        raise RuntimeError("legacy score summary binding differs from completion")
     return summary
 
 
@@ -222,6 +299,7 @@ def _verify_completed_score(
     output_dir: Path,
     *,
     expected_binding: Mapping[str, str],
+    expected_evaluation_manifest_sha256: str,
 ) -> dict[str, Any]:
     completion_path = output_dir / "score_completion.json"
     if not completion_path.is_file() or completion_path.is_symlink():
@@ -233,7 +311,22 @@ def _verify_completed_score(
         raise FileExistsError(
             f"scoring output directory belongs to a different contract: {output_dir}"
         )
-    return verify_legacy_score(output_dir)
+    return verify_legacy_score(
+        output_dir,
+        expected_evaluation_manifest_sha256=expected_evaluation_manifest_sha256,
+    )
+
+
+def _implementation_sha256() -> str:
+    repository_config = (
+        Path(__file__).resolve().parents[2] / "configs" / "reviewer.toml"
+    )
+    return canonical_sha256(
+        {
+            "protocol_files_sha256": protocol_file_hashes(),
+            "runtime_files_sha256": runtime_file_hashes(repository_config),
+        }
+    )
 
 
 def _enrich_application_with_truth(
@@ -260,6 +353,23 @@ def _enrich_application_with_truth(
             (unit.document_id, unit.unit_id): unit
             for unit in score_window.source_units
         }
+        truth_identities = Counter(truth.keys())
+        runtime_identities = Counter(
+            (unit.document_id, unit.unit_id)
+            for unit in window_trace.window.source_units
+        )
+        trace_identities = Counter(
+            (trace.document_id, trace.unit_id)
+            for trace in window_trace.path_traces
+        )
+        if runtime_identities != truth_identities:
+            raise RuntimeError(
+                f"application source-unit cohort differs for {identity}"
+            )
+        if trace_identities != truth_identities:
+            raise RuntimeError(
+                f"application path-trace cohort differs for {identity}"
+            )
         runtime_units = []
         for unit in window_trace.window.source_units:
             try:
@@ -385,8 +495,9 @@ def _artifact_hashes(root: Path, *, excluded: set[str]) -> dict[str, str]:
     for path in sorted(root.rglob("*")):
         if path.is_symlink():
             raise RuntimeError(f"score output contains a symlink: {path}")
-        if path.is_file() and path.name not in excluded:
-            artifacts[path.relative_to(root).as_posix()] = sha256_file(path)
+        relative = path.relative_to(root).as_posix()
+        if path.is_file() and relative not in excluded:
+            artifacts[relative] = sha256_file(path)
     return artifacts
 
 

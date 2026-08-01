@@ -8,8 +8,10 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+import mv_law.repro.data as data_module
 from mv_law.repro.data import (
     RETAINED_APPLICATION_MANIFEST_SHA256,
+    RETAINED_BLIND_APPLICATION_CLOSURE_SHA256,
     verify_blind_application_bundle,
     verify_reviewer_bundle,
 )
@@ -150,10 +152,37 @@ def test_blind_verifier_never_opens_withheld_metadata(
     report = verify_blind_application_bundle(
         DATA_DIR / "application.json",
         expected_manifest_sha256=RETAINED_APPLICATION_MANIFEST_SHA256,
+        expected_closure_sha256=RETAINED_BLIND_APPLICATION_CLOSURE_SHA256,
     )
     assert report["ok"] is True
     assert report["verified_file_count"] == 2_012
+    assert report["input_closure_sha256"] == (
+        RETAINED_BLIND_APPLICATION_CLOSURE_SHA256
+    )
     assert all(Path(path).name not in forbidden for path in opened)
+
+
+def test_blind_verifier_rejects_changed_tree_content_before_paid_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original_sha256 = data_module.sha256_file
+    changed = False
+
+    def changed_tree_sha256(path: Path) -> str:
+        nonlocal changed
+        if not changed and path.suffix == ".md":
+            changed = True
+            return "0" * 64
+        return original_sha256(path)
+
+    monkeypatch.setattr(data_module, "sha256_file", changed_tree_sha256)
+    with pytest.raises(RuntimeError, match="input closure sha256 mismatch"):
+        verify_blind_application_bundle(
+            DATA_DIR / "application.json",
+            expected_manifest_sha256=RETAINED_APPLICATION_MANIFEST_SHA256,
+            expected_closure_sha256=RETAINED_BLIND_APPLICATION_CLOSURE_SHA256,
+        )
+    assert changed is True
 
 
 @pytest.mark.slow

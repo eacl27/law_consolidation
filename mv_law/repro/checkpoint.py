@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import json
 import os
 import shutil
 import tempfile
-import traceback
 import uuid
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from mv_law.matcher_graph.application_provenance.models import (
     ApplicationRunResult,
     ApplicationRunSummary,
 )
+from mv_law.repro.contract import load_run_contract
 from mv_law.repro.io import load_model, sha256_file
 from mv_law.repro.journal import JournalingStructuredLLM
 from mv_law.repro.models import BlindApplicationManifest, RunSeal
@@ -27,6 +29,7 @@ from mv_law.repro.routing import (
     WindowAssignment,
     WindowAssignmentManifest,
     canonical_window_key,
+    load_assignment_manifest,
 )
 from mv_law.repro.runner import _run_blind_law
 
@@ -51,6 +54,51 @@ async def run_checkpointed_application(
     assignments: WindowAssignmentManifest,
     runners: Mapping[str, StructuredLLM],
     contract_sha256: str,
+    input_closure_sha256: str,
+    jobs: int,
+    plan_path_concurrency: int,
+    lock_already_held: bool = False,
+) -> RunSeal:
+    """Run under an exclusive output lock and discard uncommitted staging."""
+
+    resolved_output = output_dir.resolve()
+
+    async def execute() -> RunSeal:
+        try:
+            return await _run_checkpointed_application_locked(
+                manifest_path=manifest_path,
+                output_dir=resolved_output,
+                assignments=assignments,
+                runners=runners,
+                contract_sha256=contract_sha256,
+                input_closure_sha256=input_closure_sha256,
+                jobs=jobs,
+                plan_path_concurrency=plan_path_concurrency,
+            )
+        except BaseException as primary_error:
+            try:
+                _finalize_runner_telemetry(runners, run_status="incomplete")
+            except Exception as telemetry_error:
+                primary_error.add_note(
+                    "provider telemetry finalization also failed: "
+                    f"{type(telemetry_error).__name__}"
+                )
+            raise
+
+    if lock_already_held:
+        return await execute()
+    with application_run_lock(resolved_output):
+        return await execute()
+
+
+async def _run_checkpointed_application_locked(
+    *,
+    manifest_path: Path,
+    output_dir: Path,
+    assignments: WindowAssignmentManifest,
+    runners: Mapping[str, StructuredLLM],
+    contract_sha256: str,
+    input_closure_sha256: str,
     jobs: int,
     plan_path_concurrency: int,
 ) -> RunSeal:
@@ -59,13 +107,23 @@ async def run_checkpointed_application(
     if plan_path_concurrency < 1:
         raise ValueError("plan_path_concurrency must be positive")
     contract_sha256 = _require_sha256(contract_sha256)
+    input_closure_sha256 = _require_sha256(input_closure_sha256)
     manifest_path = manifest_path.resolve()
     output_dir = output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
 
     existing_seal = output_dir / "run_seal.json"
     if existing_seal.exists():
-        return verify_application_seal(output_dir)
+        seal = verify_application_seal(output_dir)
+        if seal.run_contract_sha256 != contract_sha256:
+            raise RuntimeError("sealed application belongs to a different run contract")
+        if seal.input_closure_sha256 != input_closure_sha256:
+            raise RuntimeError(
+                "sealed application belongs to a different input closure"
+            )
+        if seal.input_manifest_sha256 != sha256_file(manifest_path):
+            raise RuntimeError("sealed application manifest changed")
+        return seal
 
     manifest = load_model(manifest_path, BlindApplicationManifest)
     window_by_key = {
@@ -148,7 +206,7 @@ async def run_checkpointed_application(
                         runner=journaled[assignment.model_alias],
                         plan_path_concurrency=plan_path_concurrency,
                     )
-                except BaseException as exc:
+                except Exception as exc:
                     failures[assignment.window_key] = exc
                     _record_window_failure(
                         output_dir=output_dir,
@@ -167,8 +225,14 @@ async def run_checkpointed_application(
             asyncio.create_task(worker())
             for _ in range(min(jobs, len(pending)))
         ]
-        await queue.join()
-        await asyncio.gather(*workers)
+        try:
+            await queue.join()
+            await asyncio.gather(*workers)
+        finally:
+            for task in workers:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*workers, return_exceptions=True)
 
     if len(completed) != len(assignments.assignments):
         raise IncompleteApplicationRun(
@@ -177,6 +241,7 @@ async def run_checkpointed_application(
             failed=len(failures),
         )
 
+    _finalize_runner_telemetry(runners, run_status="complete")
     reports = _write_combined_reports(
         output_dir=output_dir,
         assignments=assignments,
@@ -189,6 +254,8 @@ async def run_checkpointed_application(
     return _write_application_seal(
         output_dir=output_dir,
         input_manifest_path=manifest_path,
+        input_closure_sha256=input_closure_sha256,
+        run_contract_sha256=contract_sha256,
         llm_profile=profile_label,
         reports=reports,
     )
@@ -374,21 +441,146 @@ def verify_application_seal(output_dir: Path) -> RunSeal:
     if seal_path.is_symlink() or not seal_path.is_file():
         raise FileNotFoundError(seal_path)
     seal = RunSeal.model_validate_json(seal_path.read_text(encoding="utf-8"))
+    observed_artifacts = _artifact_hashes(output_dir, excluded={"run_seal.json"})
+    if observed_artifacts != seal.artifact_sha256:
+        raise RuntimeError("sealed application artifact inventory changed")
+    assignments = load_assignment_manifest(
+        output_dir / "window_assignments.json"
+    )
+    contract = load_run_contract(output_dir / "run_contract.json")
+    if not assignments.models or not assignments.assignments:
+        raise RuntimeError("sealed application assignment cohort is empty")
+    expected_profile = (
+        assignments.models[0].alias
+        if len(assignments.models) == 1
+        else "mixed:" + ",".join(model.alias for model in assignments.models)
+    )
+    if seal.llm_profile != expected_profile:
+        raise RuntimeError("sealed application model profile changed")
+    if set(contract.provider_locks) != {
+        model.alias for model in assignments.models
+    }:
+        raise RuntimeError("sealed application provider lock cohort changed")
+    if contract.contract_sha256 != seal.run_contract_sha256:
+        raise RuntimeError("sealed application run contract changed")
+    if contract.assignment_sha256 != assignments.assignment_sha256:
+        raise RuntimeError("sealed application assignment contract changed")
+    if contract.application_manifest_sha256 != seal.input_manifest_sha256:
+        raise RuntimeError("sealed application input manifest contract changed")
+    if contract.blind_input_closure_sha256 != seal.input_closure_sha256:
+        raise RuntimeError("sealed application input closure contract changed")
+    expected_checkpoint_markers = {
+        (
+            Path(assignment.law)
+            / "windows"
+            / assignment.window_key
+            / "completion.json"
+        ).as_posix()
+        for assignment in assignments.assignments
+    }
+    observed_checkpoint_markers = {
+        relative
+        for relative in seal.artifact_sha256
+        if len(Path(relative).parts) == 4
+        and Path(relative).parts[1] == "windows"
+        and Path(relative).name == "completion.json"
+    }
+    if observed_checkpoint_markers != expected_checkpoint_markers:
+        raise RuntimeError("sealed application window checkpoint cohort changed")
+    for assignment in assignments.assignments:
+        _verify_window_checkpoint(
+            checkpoint_root=_checkpoint_root(output_dir, assignment),
+            assignment=assignment,
+            assignment_sha256=assignments.assignment_sha256,
+            contract_sha256=contract.contract_sha256,
+        )
+    expected_reports = {
+        law: f"{law}/application_provenance_report.json"
+        for law in sorted({item.law for item in assignments.assignments})
+    }
+    if seal.application_reports != expected_reports:
+        raise RuntimeError("sealed application report mapping changed")
+    if set(seal.application_report_sha256) != set(expected_reports):
+        raise RuntimeError("sealed application report hash mapping changed")
     for relative, expected in seal.artifact_sha256.items():
         path = _safe_child(output_dir, relative)
         if path.is_symlink() or not path.is_file() or sha256_file(path) != expected:
             raise RuntimeError(f"sealed application artifact changed: {relative}")
     for law, relative in seal.application_reports.items():
         path = _safe_child(output_dir, relative)
-        if sha256_file(path) != seal.application_report_sha256.get(law):
+        expected_hash = seal.artifact_sha256.get(relative)
+        if (
+            expected_hash is None
+            or sha256_file(path) != expected_hash
+            or seal.application_report_sha256.get(law) != expected_hash
+        ):
             raise RuntimeError(f"sealed application report changed: {law}")
+    _verify_combined_reports(
+        output_dir=output_dir,
+        assignments=assignments,
+        reports=expected_reports,
+    )
     return seal
+
+
+def _verify_combined_reports(
+    *,
+    output_dir: Path,
+    assignments: WindowAssignmentManifest,
+    reports: Mapping[str, str],
+) -> None:
+    expected_by_law: dict[str, list[Any]] = defaultdict(list)
+    for assignment in assignments.assignments:
+        checkpoint_root = _checkpoint_root(output_dir, assignment)
+        marker = _load_json(checkpoint_root / "completion.json")
+        source = ApplicationRunResult.model_validate_json(
+            _safe_child(checkpoint_root, marker["report"]).read_text(
+                encoding="utf-8"
+            )
+        )
+        if len(source.windows) != 1:
+            raise RuntimeError(
+                f"window checkpoint report is not singular: {checkpoint_root}"
+            )
+        expected_by_law[assignment.law].append(
+            _prefix_trace_artifacts(
+                source.windows[0],
+                prefix=Path("windows") / assignment.window_key,
+            )
+        )
+    for law, relative in reports.items():
+        combined = ApplicationRunResult.model_validate_json(
+            _safe_child(output_dir, relative).read_text(encoding="utf-8")
+        )
+        expected = sorted(
+            expected_by_law[law],
+            key=lambda trace: (
+                trace.window.from_date,
+                trace.window.to_date,
+            ),
+        )
+        observed = sorted(
+            combined.windows,
+            key=lambda trace: (
+                trace.window.from_date,
+                trace.window.to_date,
+            ),
+        )
+        if observed != expected:
+            raise RuntimeError(f"combined application report cohort changed: {law}")
+        if (
+            combined.summary.window_count != len(expected)
+            or combined.summary.executed_window_count != len(expected)
+        ):
+            raise RuntimeError(f"combined application report summary changed: {law}")
 
 
 def _write_application_seal(
     *,
     output_dir: Path,
     input_manifest_path: Path,
+    input_closure_sha256: str,
+    run_contract_sha256: str,
     llm_profile: str,
     reports: Mapping[str, Path],
 ) -> RunSeal:
@@ -397,6 +589,8 @@ def _write_application_seal(
         information_condition="blind",
         llm_profile=llm_profile,
         input_manifest_sha256=sha256_file(input_manifest_path),
+        input_closure_sha256=input_closure_sha256,
+        run_contract_sha256=run_contract_sha256,
         application_reports={
             law: path.relative_to(output_dir).as_posix()
             for law, path in sorted(reports.items())
@@ -450,6 +644,23 @@ def _verify_window_checkpoint(
         raise RuntimeError(f"window checkpoint report changed: {checkpoint_root}")
 
 
+def verify_window_checkpoint(
+    *,
+    application_dir: Path,
+    assignment: WindowAssignment,
+    assignment_sha256: str,
+    contract_sha256: str,
+) -> None:
+    """Verify one durable marker and every artifact it commits."""
+
+    _verify_window_checkpoint(
+        checkpoint_root=_checkpoint_root(application_dir.resolve(), assignment),
+        assignment=assignment,
+        assignment_sha256=assignment_sha256,
+        contract_sha256=contract_sha256,
+    )
+
+
 def _record_window_failure(
     *,
     output_dir: Path,
@@ -464,15 +675,86 @@ def _record_window_failure(
         "provider_profile": assignment.provider_profile,
         "contract_sha256": contract_sha256,
         "error_type": type(error).__name__,
-        "message": str(error)[:4000],
-        "traceback": "".join(
-            traceback.format_exception(type(error), error, error.__traceback__)
-        )[-16000:],
+        "error_detail_policy": "omitted_to_prevent_credential_disclosure",
+        "recovery": "rerun the identical command to reuse durable responses",
     }
     _atomic_write_json(
         output_dir / "failures" / f"{assignment.window_key}.json",
         payload,
     )
+
+
+@contextmanager
+def application_run_lock(output_dir: Path) -> Iterator[None]:
+    """Hold the single-writer lock for the full application output lifecycle."""
+
+    output_dir = output_dir.resolve()
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = output_dir.parent / f".{output_dir.name}.run.lock"
+    descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    locked = False
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            locked = True
+        except BlockingIOError as exc:
+            raise RuntimeError(
+                f"another process is using this application output: {output_dir}"
+            ) from exc
+        seal_path = output_dir / "run_seal.json"
+        if not (seal_path.exists() or seal_path.is_symlink()):
+            _discard_uncommitted_runtime_state(output_dir)
+        yield
+    finally:
+        if locked:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        os.close(descriptor)
+
+
+def _discard_uncommitted_runtime_state(output_dir: Path) -> None:
+    staging = output_dir / ".staging"
+    if staging.is_symlink():
+        raise RuntimeError(f"application staging path is a symlink: {staging}")
+    if staging.exists():
+        if not staging.is_dir():
+            raise RuntimeError(
+                f"application staging path is not a directory: {staging}"
+            )
+        shutil.rmtree(staging)
+    if not output_dir.is_dir():
+        return
+    for temporary in sorted(output_dir.rglob(".*.tmp")):
+        if temporary.is_symlink() or not temporary.is_file():
+            raise RuntimeError(
+                f"unsafe uncommitted runtime temporary path: {temporary}"
+            )
+        temporary.unlink()
+        _fsync_directory(temporary.parent)
+
+
+def _finalize_runner_telemetry(
+    runners: Mapping[str, StructuredLLM],
+    *,
+    run_status: str,
+) -> None:
+    errors: list[Exception] = []
+    for _alias, runner in sorted(runners.items()):
+        try:
+            flush = getattr(runner, "flush_token_usage_summary", None)
+            if callable(flush):
+                flush(run_status=run_status)
+        except Exception as exc:  # noqa: BLE001 - finalize every model writer
+            errors.append(exc)
+        try:
+            close = getattr(runner, "close_telemetry_writer", None)
+            if callable(close):
+                close()
+        except Exception as exc:  # noqa: BLE001 - finalize every model writer
+            errors.append(exc)
+    if errors:
+        raise RuntimeError(
+            f"failed to finalize {len(errors)} provider telemetry writer(s)"
+        ) from errors[0]
 
 
 def _checkpoint_root(output_dir: Path, assignment: WindowAssignment) -> Path:
@@ -484,8 +766,9 @@ def _artifact_hashes(root: Path, *, excluded: set[str]) -> dict[str, str]:
     for path in sorted(root.rglob("*")):
         if path.is_symlink():
             raise RuntimeError(f"application output contains a symlink: {path}")
-        if path.is_file() and path.name not in excluded:
-            result[path.relative_to(root).as_posix()] = sha256_file(path)
+        relative = path.relative_to(root).as_posix()
+        if path.is_file() and relative not in excluded:
+            result[relative] = sha256_file(path)
     return result
 
 
@@ -554,6 +837,8 @@ def _require_sha256(value: str) -> str:
 
 __all__ = [
     "IncompleteApplicationRun",
+    "application_run_lock",
     "run_checkpointed_application",
     "verify_application_seal",
+    "verify_window_checkpoint",
 ]

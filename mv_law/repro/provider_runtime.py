@@ -28,6 +28,8 @@ from mv_law.llm.provider import (
     GenerationAdmissionHook,
     RetrySleepCallable,
 )
+from mv_law.llm.token_usage import TokenUsageSummaryError, read_telemetry_rows
+from mv_law.repro.journal import load_journaled_telemetry_outcomes
 
 HiddenPromptCallable = Callable[[str], str]
 
@@ -167,6 +169,36 @@ def verify_and_write_deepinfra_lock(
     return lock
 
 
+def verify_current_deepinfra_pin(
+    *,
+    profiles_path: Path | str,
+    profile_name: str,
+    credential: DeepInfraCredential,
+    timeout_seconds: float = 20.0,
+    urlopen: Callable[..., Any] | None = None,
+) -> DeepInfraProviderLock:
+    """Recheck an existing exact pin before unfinished paid generation.
+
+    The returned observation is intentionally not written over the original
+    contract lock. It proves that the configured revision remains available,
+    compatible, and neither deprecated nor replaced at resume time.
+    """
+
+    profile = load_deepinfra_runtime_profile(
+        profiles_path=profiles_path,
+        profile_name=profile_name,
+    )
+    _validate_credential_for_profile(credential, profile)
+    assert profile.deepinfra_model_spec is not None
+    return verify_deepinfra_model(
+        profile.deepinfra_model_spec,
+        environ=credential._isolated_environ(),
+        api_key_env=profile.api_key_env,
+        timeout_seconds=timeout_seconds,
+        urlopen=urlopen,
+    )
+
+
 def load_matching_deepinfra_lock(
     *,
     profiles_path: Path | str,
@@ -271,6 +303,123 @@ def build_deepinfra_runner(
     )
 
 
+def build_deepinfra_telemetry_finalizer(
+    *,
+    profiles_path: Path | str,
+    profile_name: str,
+    telemetry_path: Path | str,
+    journal_dir: Path | str,
+    telemetry_session_id: str,
+    routing_identity: str,
+    require_journal_outcomes: bool,
+) -> ProviderStructuredLLM:
+    """Reopen and validate durable telemetry without enabling a paid call.
+
+    This is used only when every window marker already exists but a prior
+    process stopped before sealing. The normal provider runner reconstructs
+    token and health sidecars from the JSONL source; its completion callable
+    is an unconditional local error and no credential is loaded.
+    """
+
+    profile = load_deepinfra_runtime_profile(
+        profiles_path=profiles_path,
+        profile_name=profile_name,
+    )
+    path = Path(telemetry_path)
+    if path.is_symlink() or not path.is_file():
+        raise DeepInfraRuntimeError(
+            f"completed application is missing durable telemetry: {path}"
+        )
+    try:
+        rows = read_telemetry_rows(path)
+    except TokenUsageSummaryError as exc:
+        raise DeepInfraRuntimeError(
+            f"completed application telemetry is invalid: {path}"
+        ) from exc
+    expected = {
+        "profile": profile.name,
+        "model": profile.model,
+        "revision": profile.revision,
+        "telemetry_session_id": telemetry_session_id,
+        "routing_identity": routing_identity,
+    }
+    for sequence, row in enumerate(rows, start=1):
+        if any(row.get(key) != value for key, value in expected.items()):
+            raise DeepInfraRuntimeError(
+                "completed application telemetry identity changed at "
+                f"sequence {sequence}: {path}"
+            )
+    journal_path = Path(journal_dir)
+    if journal_path.exists() or journal_path.is_symlink():
+        outcomes = load_journaled_telemetry_outcomes(
+            journal_dir=journal_path,
+            contract_sha256=telemetry_session_id,
+            model_alias=routing_identity,
+        )
+    else:
+        outcomes = []
+    if require_journal_outcomes and not outcomes:
+        raise DeepInfraRuntimeError(
+            "completed assigned windows have no durable structured-response "
+            f"journal outcomes: {journal_path}"
+        )
+    terminal_rows = [row for row in rows if row.get("event") == "terminal"]
+    for outcome in outcomes:
+        matched = any(
+            row.get("request_id") == outcome["request_id"]
+            and row.get("fingerprint") == outcome["fingerprint"]
+            and row.get("logical_outcome") == outcome["logical_outcome"]
+            and (
+                not outcome["error_classification"]
+                or row.get("error_classification")
+                == outcome["error_classification"]
+            )
+            for row in terminal_rows
+        )
+        if not matched:
+            raise DeepInfraRuntimeError(
+                "durable telemetry does not cover a journaled logical outcome: "
+                f"request_id={outcome['request_id']!r} path={path}"
+            )
+    journal_identities = {
+        (outcome["request_id"], outcome["fingerprint"])
+        for outcome in outcomes
+    }
+    for row in terminal_rows:
+        journalable = row.get("logical_outcome") == "success" or (
+            row.get("logical_outcome") == "error"
+            and row.get("error_classification") == "structured_response"
+        )
+        if not journalable:
+            continue
+        request_id = row.get("request_id")
+        fingerprint = row.get("fingerprint")
+        if (
+            not isinstance(request_id, str)
+            or not request_id
+            or not isinstance(fingerprint, str)
+            or (request_id, fingerprint) not in journal_identities
+        ):
+            raise DeepInfraRuntimeError(
+                "durable response journal does not cover a journalable logical "
+                f"outcome: request_id={request_id!r} path={path}"
+            )
+    return ProviderStructuredLLM(
+        profile=profile,
+        completion_callable=_reject_offline_telemetry_call,
+        environ={},
+        telemetry_path=path,
+        telemetry_session_id=telemetry_session_id,
+        routing_identity=routing_identity,
+    )
+
+
+async def _reject_offline_telemetry_call(**_kwargs: Any) -> Any:
+    raise DeepInfraRuntimeError(
+        "provider call attempted during offline telemetry finalization"
+    )
+
+
 async def run_paid_deepinfra_doctor(
     *,
     profiles_path: Path | str,
@@ -359,8 +508,10 @@ __all__ = [
     "DeepInfraRuntimeError",
     "acquire_deepinfra_credential",
     "build_deepinfra_runner",
+    "build_deepinfra_telemetry_finalizer",
     "load_deepinfra_runtime_profile",
     "load_matching_deepinfra_lock",
     "run_paid_deepinfra_doctor",
+    "verify_current_deepinfra_pin",
     "verify_and_write_deepinfra_lock",
 ]

@@ -29,6 +29,9 @@ continued or silently truncated, and output limits are never escalated.
 
 ## Install and verify
 
+Use either a Git clone or the published source archive for a complete
+reproduction checkout. From Git:
+
 ```bash
 git clone REPOSITORY_URL mv_law_reviewer
 cd mv_law_reviewer
@@ -36,6 +39,22 @@ uv sync --frozen
 uv run mv-law data verify
 uv run pytest -q
 ```
+
+The source archive contains the same locked environment, reviewed inputs,
+tests, release audit, and container recipe:
+
+```bash
+tar -xf mv_law_reviewer-1.0.0.tar.gz
+cd mv_law_reviewer-1.0.0
+uv sync --frozen
+uv run mv-law data verify
+uv run pytest -q
+```
+
+The wheel is intentionally code-only. It is suitable for installing the CLI
+as a Python package, but it omits the reviewed data, configurations, tests,
+release tooling, and container recipe and therefore is not by itself a full
+reproduction distribution.
 
 `data verify` checks every retained input against the committed inventory and
 checksums. It reports 149 application windows, 1,862 amendment units, 1,870
@@ -99,11 +118,18 @@ The command performs these ordered gates:
 7. reproduce the temporal-lag analysis.
 
 If the process or network stops, rerun the identical command. Completed
-windows are verified and reused. Valid structured model responses are stored
-in a content-addressed journal and are also reused, so a failed window can
-resume without paying again for completed logical calls. A changed config,
-provider lock, assignment, prompt, protocol file, input hash, or concurrency
-contract fails closed and requires a fresh output directory.
+windows are verified and reused. The content-addressed journal durably records
+successful validated structured responses and terminal bounded
+structured-response errors; both outcomes are replayed, so a failed window
+does not pay again for those completed logical calls. Transport,
+configuration, and cancellation failures are not journaled and remain
+retryable. A changed config, provider lock, assignment, prompt, protocol file,
+input hash, or concurrency contract fails closed and requires a fresh output
+directory.
+
+Only one process may use a given output directory at a time. A concurrent
+invocation targeting that directory is rejected before generation; separate
+output directories may be run independently.
 
 Inspect progress at any time:
 
@@ -118,8 +144,10 @@ uv run mv-law score --config configs/reviewer.toml --output runs/full
 uv run mv-law lag   --config configs/reviewer.toml --output runs/full
 ```
 
-Scoring refuses to start until the application seal verifies. Repeating a
-completed scoring or lag command verifies and returns the existing artifacts.
+Scoring and lag refuse to open withheld inputs until the application seal and
+its current code/dependency contract verify. Their completion markers bind the
+implementation, application seal, and run contract. Repeating either command
+verifies and returns the existing artifacts.
 
 ## Parallel and mixed-model execution
 
@@ -143,6 +171,13 @@ model for its entire lifetime, including retries and resume. Per-model scores
 are reported alongside the aggregate, so mixed execution is explicit rather
 than pooled invisibly.
 
+In each provider profile, top-level `max_output_tokens` is the experiment's
+fixed 16,384-token request cap. Nested
+`deepinfra_model_spec.max_output_tokens` records the provider-advertised model
+capability, which may be larger but must not be smaller. Optional fields such
+as `reasoning_effort` and `top_k` should be included only when that model's
+verified OpenAI-compatible schema supports them.
+
 ## Outputs and scientific boundaries
 
 The output root contains:
@@ -151,14 +186,20 @@ The output root contains:
 application/               blind artifacts, journals, locks, checkpoints, seal
 application/window_assignments.json
 application/run_contract.json
+application/telemetry/<model-alias>.jsonl
+application/telemetry/<model-alias>.health.json
+application/telemetry/<model-alias>.token_usage.json
 score/                     legacy-v6 metrics and completion marker
 lag/                       temporal-lag rows, summary, completion marker
 ```
 
 Generated results are ignored by Git. The repository publishes inputs and
-reproduction code only. The application code is Apache-2.0 licensed. Original
-annotations and manifests are CC BY 4.0; official law snapshots retain their
-source terms and are described in `THIRD_PARTY_NOTICES.md`.
+reproduction code only. Put smoke tests and other small paid experiments under
+`runs/`; their journals, telemetry, and results remain untracked and must not
+be force-added to a release commit. The application code is Apache-2.0
+licensed. Original annotations and manifests are CC BY 4.0; official law
+snapshots retain their source terms and are described in
+`THIRD_PARTY_NOTICES.md`.
 
 ## Container
 
@@ -173,9 +214,11 @@ For a live run, pass the token only at container start and mount an output
 directory:
 
 ```bash
+mkdir -p runs
 docker run --rm -it \
+  --user "$(id -u):$(id -g)" \
   -e DEEPINFRA_TOKEN \
-  -v "$PWD/runs:/workspace/runs" \
+  -v "$PWD/runs:/app/runs" \
   mv-law-reviewer smoke --config configs/reviewer.toml --output runs/smoke
 ```
 
@@ -189,9 +232,20 @@ uv run ruff check \
   tests/test_release_audit.py
 uv run ruff check --select E9,F63,F7,F82 mv_law tests scripts
 uv run pytest -q
-uv run python scripts/release_audit.py
+uv run python scripts/release_audit.py --content-only
 uv build
 ```
+
+`--content-only` is the reviewer-clone check: it audits the published files
+without rejecting the clone's normal `origin` remote. Release maintainers run
+the stricter command without that flag in the unpublished staging checkout;
+it additionally requires exactly one local branch named `main` and no
+configured remotes.
+
+The release audit examines Git-tracked content, so run it from a Git checkout;
+strict maintainer mode also examines publication topology. Source-archive
+reviewers can run the complete offline test suite and data verifier shown
+above; they do not need the publication audit.
 
 Live API tests are never part of CI. A successful offline suite proves the
 packaging, data closure, deterministic scheduler, provider request contract,

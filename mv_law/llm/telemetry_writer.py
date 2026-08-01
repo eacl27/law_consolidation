@@ -10,7 +10,7 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -53,7 +53,7 @@ class OrderedTelemetryWriter:
         if queue_max_rows < 1:
             raise ValueError("telemetry writer queue must be positive")
         self.path = path
-        self.health_path = path.with_name("telemetry_writer_health.json")
+        self.health_path = path.with_name(f"{path.stem}.health.json")
         self.sync_interval_seconds = sync_interval_seconds
         self._queue: queue.Queue[_WriterItem] = queue.Queue(
             maxsize=queue_max_rows
@@ -69,7 +69,7 @@ class OrderedTelemetryWriter:
         self._append_latencies = deque(maxlen=_LATENCY_WINDOW)
         self._sync_latencies = deque(maxlen=_LATENCY_WINDOW)
         self._writer_error: str | None = None
-        self._started_utc = datetime.now(timezone.utc).isoformat()
+        self._started_utc = datetime.now(UTC).isoformat()
         self._closed = False
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.is_symlink() or self.health_path.is_symlink():
@@ -163,6 +163,12 @@ class OrderedTelemetryWriter:
             raise TelemetryWriterError("telemetry writer did not stop")
         with self._lock:
             self._closed = True
+        try:
+            self._persist_health()
+        except Exception as exc:
+            raise TelemetryWriterError(
+                "could not persist closed telemetry writer health"
+            ) from exc
 
     def health_snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -178,7 +184,7 @@ class OrderedTelemetryWriter:
                     else "ok"
                 ),
                 "started_utc": self._started_utc,
-                "observed_utc": datetime.now(timezone.utc).isoformat(),
+                "observed_utc": datetime.now(UTC).isoformat(),
                 "path": str(self.path),
                 "sync_interval_seconds": self.sync_interval_seconds,
                 "backlog": self._queue.qsize(),
@@ -328,18 +334,28 @@ class OrderedTelemetryWriter:
         temporary = self.health_path.with_name(
             f".{self.health_path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
         )
-        descriptor = os.open(
-            temporary,
-            os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
-            0o600,
-        )
         try:
-            if os.write(descriptor, encoded) != len(encoded):
-                raise OSError("short write while recording telemetry writer health")
-            os.fsync(descriptor)
+            descriptor = os.open(
+                temporary,
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
+                0o600,
+            )
+            try:
+                if os.write(descriptor, encoded) != len(encoded):
+                    raise OSError(
+                        "short write while recording telemetry writer health"
+                    )
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+            os.replace(temporary, self.health_path)
+            directory_descriptor = os.open(self.health_path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_descriptor)
+            finally:
+                os.close(directory_descriptor)
         finally:
-            os.close(descriptor)
-        os.replace(temporary, self.health_path)
+            temporary.unlink(missing_ok=True)
 
     def _put_command(self, item: _WriterItem) -> None:
         try:

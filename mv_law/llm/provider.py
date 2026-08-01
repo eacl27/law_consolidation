@@ -371,18 +371,46 @@ class LLMProviderProfile(BaseModel):
                 self.model,
                 self.revision,
                 self.context_window,
-                self.max_output_tokens,
             )
             spec_pin = (
                 spec.model,
                 spec.version,
                 spec.context_window,
-                spec.max_output_tokens,
             )
             if profile_pin != spec_pin:
                 raise ValueError(
-                    "deepinfra profile model/revision/context/output fields must "
+                    "deepinfra profile model/revision/context fields must "
                     "exactly match deepinfra_model_spec"
+                )
+            if spec.max_output_tokens < self.max_output_tokens:
+                raise ValueError(
+                    "DeepInfra's advertised model output capability is below "
+                    "the fixed 16,384-token reviewer request cap"
+                )
+            runtime_input_fields = {
+                "max_tokens",
+                "messages",
+                "model",
+                "response_format",
+            }
+            for parameter, value in self.request_params.items():
+                if parameter == "extra_body":
+                    if isinstance(value, Mapping):
+                        runtime_input_fields.update(value)
+                else:
+                    runtime_input_fields.add(parameter)
+            if self.streaming_progress is not None:
+                runtime_input_fields.update({"stream", "stream_options"})
+            undeclared_runtime_fields = sorted(
+                runtime_input_fields.difference(
+                    spec.required_openai_input_fields
+                )
+            )
+            if undeclared_runtime_fields:
+                raise ValueError(
+                    "deepinfra_model_spec.required_openai_input_fields must "
+                    "cover every field sent at runtime: "
+                    + ", ".join(undeclared_runtime_fields)
                 )
             required_stage_caps = {
                 "step1_plan": 16_384,
@@ -411,12 +439,15 @@ class LLMProviderProfile(BaseModel):
                     "increase output limits"
                 )
             extra_body = self.request_params.get("extra_body")
-            if not isinstance(extra_body, Mapping) or extra_body.get(
-                "reasoning_effort"
-            ) != "none":
+            if extra_body is not None and (
+                not isinstance(extra_body, Mapping)
+                or (
+                    "reasoning_effort" in extra_body
+                    and extra_body.get("reasoning_effort") != "none"
+                )
+            ):
                 raise ValueError(
-                    "deepinfra request_params.extra_body.reasoning_effort must "
-                    "be 'none'"
+                    "when configured, DeepInfra reasoning_effort must be 'none'"
                 )
         else:
             if self.api_key_env is None:
@@ -1056,6 +1087,9 @@ class ProviderStructuredLLM:
             try:
                 self._token_usage_tracker = DurableTokenUsageTracker(
                     telemetry_path=self._telemetry_path,
+                    summary_path=self._telemetry_path.with_name(
+                        f"{self._telemetry_path.stem}.token_usage.json"
+                    ),
                 )
             except TokenUsageSummaryError as exc:
                 raise LLMProviderConfigurationError(
@@ -1113,8 +1147,8 @@ class ProviderStructuredLLM:
         try:
             with self._telemetry_lock:
                 assert self._token_usage_tracker is not None
-                assert self._telemetry_writer is not None
-                self._telemetry_writer.drain()
+                if self._telemetry_writer is not None:
+                    self._telemetry_writer.drain()
                 summary = self._token_usage_tracker.flush(run_status=run_status)
                 self._token_summary_flush_count += 1
                 return summary
@@ -1130,7 +1164,11 @@ class ProviderStructuredLLM:
             return
         try:
             with self._telemetry_lock:
-                self._telemetry_writer.close()
+                writer = self._telemetry_writer
+                if writer is None:
+                    return
+                writer.close()
+                self._telemetry_writer = None
         except TelemetryWriterError as exc:
             raise LLMProviderConfigurationError(
                 f"unable to close provider telemetry: {self._telemetry_path}"
@@ -1692,6 +1730,7 @@ class ProviderStructuredLLM:
                         service_budget=service_budget,
                     ) from exc
                 service_duration = time.monotonic() - service_started
+                _validate_provider_response_model(self.profile, response)
                 token_counts = usage.add_response(response)
                 prompt_tokens = _conservative_prompt_token_count(
                     preflight_prompt_tokens,
@@ -3118,6 +3157,37 @@ def _litellm_model_name(profile: LLMProviderProfile) -> str:
         assert profile.deepinfra_model_spec is not None
         model = profile.deepinfra_model_spec.request_model
     return f"{prefix}/{model}"
+
+
+def _validate_provider_response_model(
+    profile: LLMProviderProfile,
+    response: Any,
+) -> None:
+    """Reject a DeepInfra response attributed to an unexpected base model.
+
+    DeepInfra accepts an exact ``model:version`` request but may report either
+    the base catalog name or that exact identifier in the response. LiteLLM may
+    preserve its OpenAI routing prefix. Current public metadata revalidation is
+    still required to prove that the requested version remains available.
+    """
+
+    if profile.provider != "deepinfra":
+        return
+    spec = profile.deepinfra_model_spec
+    if spec is None:  # pragma: no cover - rejected by profile validation
+        raise LLMProviderConfigurationError("DeepInfra model specification is missing")
+    observed = _get_value(response, "model")
+    allowed = {
+        spec.model,
+        spec.request_model,
+        f"openai/{spec.model}",
+        f"openai/{spec.request_model}",
+    }
+    if not isinstance(observed, str) or observed not in allowed:
+        raise LLMProviderConfigurationError(
+            "DeepInfra response model did not match the configured exact-model "
+            f"request: observed={observed!r} expected_base={spec.model!r}"
+        )
 
 
 def _extract_structured_output[TStructured: BaseModel](

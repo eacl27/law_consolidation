@@ -157,9 +157,20 @@ def test_special_cases_survive_comparable_and_excluded_rows(tmp_path: Path) -> N
     )
     output = tmp_path / "output"
 
-    summary = reproduce_lag(manifest_path=manifest, output_dir=output)
+    manifest_sha256 = _sha256(manifest)
+    summary = reproduce_lag(
+        manifest_path=manifest,
+        output_dir=output,
+        expected_manifest_sha256=manifest_sha256,
+    )
 
-    assert verify_lag_result(output) == summary
+    assert (
+        verify_lag_result(
+            output,
+            expected_manifest_sha256=manifest_sha256,
+        )
+        == summary
+    )
     assert summary["special_case_counts"] == {
         "all_input_cases": {
             "manual_review": 1,
@@ -189,6 +200,14 @@ def test_tampered_or_incomplete_output_is_not_reused(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="changed after completion"):
         reproduce_lag(manifest_path=DATA_DIR / "lag.json", output_dir=output)
 
+    nested_output = tmp_path / "nested-reserved"
+    reproduce_lag(manifest_path=DATA_DIR / "lag.json", output_dir=nested_output)
+    nested_marker = nested_output / "nested" / "lag_completion.json"
+    nested_marker.parent.mkdir()
+    nested_marker.write_text("{}\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="changed after completion"):
+        verify_lag_result(nested_output)
+
     incomplete = tmp_path / "incomplete"
     incomplete.mkdir()
     (incomplete / "partial.txt").write_text("partial", encoding="utf-8")
@@ -209,8 +228,17 @@ def test_tampered_or_incomplete_output_is_not_reused(tmp_path: Path) -> None:
         json.dumps(changed_payload, ensure_ascii=False, sort_keys=True) + "\n",
         encoding="utf-8",
     )
+    with pytest.raises(RuntimeError, match="retained closure"):
+        reproduce_lag(
+            manifest_path=changed_manifest,
+            output_dir=tmp_path / "changed-input",
+        )
     with pytest.raises(FileExistsError, match="different manifest"):
-        reproduce_lag(manifest_path=changed_manifest, output_dir=bound_output)
+        reproduce_lag(
+            manifest_path=changed_manifest,
+            output_dir=bound_output,
+            expected_manifest_sha256=_sha256(changed_manifest),
+        )
 
 
 def test_failed_staging_write_leaves_no_published_output(
