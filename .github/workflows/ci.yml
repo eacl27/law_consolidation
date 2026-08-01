@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  ANTHROPIC_API_KEY: ""
+  DEEPINFRA_TOKEN: ""
+  OPENAI_API_KEY: ""
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.0"
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --frozen
+
+      - name: Test without live or paid API calls
+        run: uv run --frozen pytest -m "not live"
+
+      - name: Lint release code and fail on fatal project errors
+        run: |
+          uv run --frozen ruff check scripts/release_audit.py tests/test_release_audit.py
+          uv run --frozen ruff check --select E9,F63,F7,F82 mv_law tests
+
+      - name: Build wheel and source distribution
+        run: uv run --frozen python -m build
+
+      - name: Audit the publication tree
+        run: |
+          git checkout -B main
+          git remote | while read -r remote; do git remote remove "$remote"; done
+          uv run --frozen python scripts/release_audit.py

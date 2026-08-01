@@ -1,0 +1,4 @@
+- 23. § 341k wird wie folgt geändert:
+- a) Absatz 1 wird wie folgt geändert:
+- bb) Satz 4 wird wie folgt gefasst:
+- "Die Vorschriften des Dritten Unterabschnitts des Zweiten Abschnitts sind auf Versicherungsunternehmen, die Unternehmen von öffentlichem Interesse nach § 316a Satz 2 Nummer 1 oder 3 sind, nur insoweit anzuwenden, als nicht die Verordnung (EU) Nr. 537/2014 anzuwenden ist."

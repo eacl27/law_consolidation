@@ -1,0 +1,76 @@
+default_profile: deepinfra_qwen_parallel_4
+
+profiles:
+  deepinfra_qwen_parallel_4: &deepinfra_qwen
+    name: deepinfra_qwen_parallel_4
+    provider: deepinfra
+    model: Qwen/Qwen3.6-35B-A3B
+    revision: 61a5771f218894aaacf97551e24a25b866750fc2
+    context_window: 262144
+    max_output_tokens: 16384
+    stage_max_output_tokens:
+      step1_plan: 16384
+      canonical_apply_rewrite: 16384
+      canonical_apply_rewrite_reflect: 4096
+    stage_service_timeout_seconds:
+      step1_plan: 600
+      canonical_apply_rewrite: 600
+      canonical_apply_rewrite_reflect: 600
+    context_safety_margin: 4096
+    timeout_seconds: 600
+    max_parallel_requests: 4
+    max_structured_repair_retries: 2
+    max_transport_retries: 2
+    retry_timeouts: true
+    allow_deployment_failover: false
+    routing_policy: stable_hash_v1
+    context_clamp_output_tokens: false
+    streaming_progress:
+      progress_interval_seconds: 15
+      stale_after_seconds: 120
+    api_key_env: DEEPINFRA_TOKEN
+    structured_output: json_schema
+    request_params:
+      temperature: 0.6
+      top_p: 0.95
+      max_tokens: 16384
+      seed: 0
+      extra_body:
+        top_k: 20
+        reasoning_effort: none
+    deepinfra_model_spec:
+      model: Qwen/Qwen3.6-35B-A3B
+      version: 61a5771f218894aaacf97551e24a25b866750fc2
+      context_window: 262144
+      max_output_tokens: 16384
+      quantization: fp8
+      required_tags:
+        - structured-output
+        - json
+        - reasoning
+      required_openai_input_fields:
+        - max_tokens
+        - reasoning_effort
+        - response_format
+        - seed
+        - stream_options
+        - temperature
+        - top_k
+        - top_p
+      allow_deprecated: false
+    deployments:
+      - name: deepinfra
+        api_base: null
+        runtime_condition: deepinfra_managed_https
+
+  # Safest choice for a low-rate-limit reviewer account.
+  deepinfra_qwen_serial:
+    <<: *deepinfra_qwen
+    name: deepinfra_qwen_serial
+    max_parallel_requests: 1
+
+  # Faster option when the reviewer's DeepInfra account admits eight calls.
+  deepinfra_qwen_parallel_8:
+    <<: *deepinfra_qwen
+    name: deepinfra_qwen_parallel_8
+    max_parallel_requests: 8

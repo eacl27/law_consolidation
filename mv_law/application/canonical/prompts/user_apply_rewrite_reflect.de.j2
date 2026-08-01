@@ -1,0 +1,70 @@
+Änderungseinheit:
+```text
+{{ amendment_text }}
+```
+
+Kanonischer Zielausschnitt vor der Anwendung:
+```xml
+{{ canonical_xml }}
+```
+
+{% if task_hint %}
+Zusätzlicher Hinweis aus der Planung:
+{{ task_hint }}
+{% endif %}
+
+Aufgabe:
+{% if task_title %}{{ task_title }}{% else %}Kanonische XML-Änderung{% endif %}
+
+{% if task_instruction %}
+{{ task_instruction }}
+{% endif %}
+
+Prüfauftrag:
+{% if reflect_instruction %}
+{{ reflect_instruction }}
+{% else %}
+Prüfe nur, ob die vorgeschlagene XML-Antwort die oben genannte Aufgabe fachlich
+plausibel erfüllt. Lehne nur bei konkret belegbaren harten Fehlern ab.
+{% endif %}
+
+{% if reflect_safety_instruction %}
+Zusätzliche Sicherheitsprüfung:
+{{ reflect_safety_instruction }}
+{% endif %}
+
+Vorgeschlagene JSON-Antwort:
+```json
+{{ response_json }}
+```
+
+Wichtig:
+
+- Die vorgeschlagene JSON-Antwort ist nicht deine Antwort, sondern der zu
+  prüfende Kandidat aus dem Apply-Schritt.
+- Die Felder `decision`, `rewrite_root_ref`, `xml`, `actions` und `reason` sind
+  im Kandidaten erlaubt. Lehne den Kandidaten nicht wegen dieses
+  Materialisierungsformats ab.
+- Prüfe den XML-Teil im Feld `xml`.
+- Gehe davon aus, dass technische XML-Struktur, Root und Erhalt unveränderter
+  Unterknoten bereits deterministisch vorgeprüft wurden.
+- Prüfe nur die konkrete Operation aus dem zusätzlichen Planungshinweis. Die
+  Änderungseinheit ist Kontext; andere Operationen derselben Änderungseinheit
+  dürfen in einer anderen XML-Antwort umgesetzt werden.
+- Klassifiziere Issues mit `kind`, aber gib keine neue Aufgabe und keinen
+  Ziel-Task vor.
+- Wenn der Kandidat Kinder auslässt, eine falsche XML-Wurzel nutzt oder
+  Descendants löschen würde, ist das `candidate_wrong`, nicht
+  `task_contract_too_narrow`.
+- `task_contract_too_narrow` ist nur zulässig, wenn die Änderung mit der
+  aktuellen Aufgabe nachweisbar nicht korrekt darstellbar ist.
+
+Prüffragen:
+
+- Erfüllt der XML-Wert den Prüfauftrag?
+- Ist der finale fachliche Wortlaut plausibel korrekt?
+- Gibt es einen konkret belegbaren harten Fehler?
+- Ist ein Fehler nur ein schlechter Kandidat, oder ist die aktuelle Aufgabe
+  wirklich zu eng?
+
+Gib `passed=false` mit konkreten Issues zurück, wenn eine Korrektur nötig ist.

@@ -1,0 +1,9 @@
+schema_version: canonical_application_scope_v1
+description: >
+  Thesis-specific canonical application target scope. This config limits the
+  canonical application structure used for thesis experiments; it is not a
+  generic GiI XML import rule.
+exclude_toc_for_laws:
+  - bgb
+  - hgb
+exclude_annexes: true

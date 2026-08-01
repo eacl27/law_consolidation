@@ -1,0 +1,635 @@
+"""Command-line interface for the reviewer reproduction package."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from mv_law.llm import verify_deepinfra_model, write_deepinfra_provider_lock
+from mv_law.repro.checkpoint import (
+    run_checkpointed_application,
+    verify_application_seal,
+)
+from mv_law.repro.config import (
+    ResolvedReviewerRunConfig,
+    load_reviewer_config,
+)
+from mv_law.repro.contract import (
+    build_run_contract,
+    initialize_or_verify_run_contract,
+)
+from mv_law.repro.data import (
+    RETAINED_APPLICATION_MANIFEST_SHA256,
+    verify_blind_application_bundle,
+    verify_reviewer_bundle,
+)
+from mv_law.repro.io import load_model, sha256_file
+from mv_law.repro.lag import reproduce_lag, verify_lag_result
+from mv_law.repro.models import BlindApplicationManifest
+from mv_law.repro.provider_runtime import (
+    DeepInfraCredential,
+    acquire_deepinfra_credential,
+    build_deepinfra_runner,
+    load_deepinfra_runtime_profile,
+    load_matching_deepinfra_lock,
+    run_paid_deepinfra_doctor,
+    verify_and_write_deepinfra_lock,
+)
+from mv_law.repro.routing import (
+    WindowAssignmentManifest,
+    assign_windows,
+    canonical_window_key,
+    load_assignment_manifest,
+    write_assignment_manifest,
+)
+from mv_law.repro.scoring import (
+    score_legacy_sealed_run,
+    verify_legacy_score,
+)
+
+DEFAULT_CONFIG = Path("configs/reviewer.toml")
+
+
+@dataclass(frozen=True)
+class RunLayout:
+    root: Path
+    application: Path
+    assignment: Path
+    provider_locks: Path
+    score: Path
+    lag: Path
+
+    @classmethod
+    def from_root(cls, root: Path) -> RunLayout:
+        resolved = root.resolve()
+        application = resolved / "application"
+        return cls(
+            root=resolved,
+            application=application,
+            assignment=application / "window_assignments.json",
+            provider_locks=application / "provider_locks",
+            score=resolved / "score",
+            lag=resolved / "lag",
+        )
+
+
+class _NoCallRunner:
+    async def run_structured_messages(self, **_kwargs: Any) -> Any:
+        raise RuntimeError("provider call attempted after all windows completed")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="mv-law",
+        description="Blind MV-Law application and reviewer reproduction",
+    )
+    parser.add_argument("--version", action="version", version="%(prog)s 1.0.0")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    data = subparsers.add_parser("data", help="verify retained input data")
+    data_subparsers = data.add_subparsers(dest="data_command", required=True)
+    verify = data_subparsers.add_parser("verify", help="verify input checksums")
+    verify.add_argument("--data-dir", type=Path, default=Path("data"))
+    verify.add_argument(
+        "--blind-only",
+        action="store_true",
+        help="verify only files visible to application",
+    )
+
+    doctor = subparsers.add_parser("doctor", help="verify provider configuration")
+    _add_config_argument(doctor)
+    doctor.add_argument("--output", type=Path, default=Path("runs/doctor"))
+    doctor.add_argument(
+        "--live",
+        action="store_true",
+        help="make one paid 64-token strict-schema call per selected model",
+    )
+
+    smoke = subparsers.add_parser(
+        "smoke",
+        help="run the smallest retained window, score, and lag",
+    )
+    _add_run_arguments(smoke)
+
+    reproduce = subparsers.add_parser(
+        "reproduce",
+        help="run all retained windows, legacy scoring, and lag",
+    )
+    _add_run_arguments(reproduce)
+    reproduce.add_argument(
+        "--confirm-full-run",
+        action="store_true",
+        help="acknowledge that the full provider run is paid and long-running",
+    )
+
+    score = subparsers.add_parser("score", help="score a sealed application run")
+    _add_run_arguments(score)
+
+    lag = subparsers.add_parser("lag", help="reproduce temporal-lag analysis")
+    _add_run_arguments(lag)
+
+    status = subparsers.add_parser("status", help="inspect durable run progress")
+    status.add_argument("--output", type=Path, required=True)
+    status.add_argument(
+        "--json",
+        action="store_true",
+        help="retained for script readability; output is always JSON",
+    )
+    return parser
+
+
+def _add_config_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+
+
+def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
+    _add_config_argument(parser)
+    parser.add_argument("--output", type=Path, required=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        result = _dispatch(args)
+    except KeyboardInterrupt:
+        print(
+            "Interrupted; durable journals and completed windows are reusable.",
+            file=sys.stderr,
+        )
+        return 130
+    except Exception as exc:
+        print(f"ERROR: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+    _print_json(result)
+    return 0
+
+
+def _dispatch(args: argparse.Namespace) -> dict[str, Any]:
+    if args.command == "data":
+        return _verify_data(args.data_dir, blind_only=args.blind_only)
+    if args.command == "doctor":
+        return asyncio.run(
+            _doctor(
+                config_path=args.config,
+                output_dir=args.output,
+                live=args.live,
+            )
+        )
+    if args.command == "smoke":
+        return asyncio.run(
+            _run_pipeline(
+                config_path=args.config,
+                output_root=args.output,
+                smoke=True,
+            )
+        )
+    if args.command == "reproduce":
+        if not args.confirm_full_run:
+            raise RuntimeError(
+                "full reproduction requires --confirm-full-run after a smoke run"
+            )
+        return asyncio.run(
+            _run_pipeline(
+                config_path=args.config,
+                output_root=args.output,
+                smoke=False,
+            )
+        )
+    if args.command == "score":
+        resolved = _load_and_validate_config(args.config)
+        layout = RunLayout.from_root(args.output)
+        return _run_score(resolved=resolved, layout=layout)
+    if args.command == "lag":
+        resolved = _load_and_validate_config(args.config)
+        layout = RunLayout.from_root(args.output)
+        return reproduce_lag(
+            manifest_path=resolved.lag_manifest,
+            output_dir=layout.lag,
+        )
+    if args.command == "status":
+        return inspect_run_status(RunLayout.from_root(args.output))
+    raise AssertionError(f"unhandled command: {args.command}")
+
+
+def _verify_data(data_dir: Path, *, blind_only: bool) -> dict[str, Any]:
+    resolved = data_dir.resolve()
+    if blind_only:
+        return verify_blind_application_bundle(
+            resolved / "application.json",
+            expected_manifest_sha256=RETAINED_APPLICATION_MANIFEST_SHA256,
+        )
+    return verify_reviewer_bundle(resolved)
+
+
+async def _doctor(
+    *,
+    config_path: Path,
+    output_dir: Path,
+    live: bool,
+) -> dict[str, Any]:
+    resolved = _load_and_validate_config(config_path)
+    destination = output_dir.resolve()
+    lock_dir = destination / "provider_locks"
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    credential: DeepInfraCredential | None = None
+    models: dict[str, Any] = {}
+    for route in resolved.config.models:
+        profile = load_deepinfra_runtime_profile(
+            profiles_path=resolved.provider_profiles,
+            profile_name=route.profile,
+        )
+        assert profile.deepinfra_model_spec is not None
+        if live:
+            credential = credential or acquire_deepinfra_credential()
+            lock = verify_and_write_deepinfra_lock(
+                profiles_path=resolved.provider_profiles,
+                profile_name=route.profile,
+                credential=credential,
+                lock_path=lock_dir / f"{route.alias}.json",
+            )
+            doctor_report = await run_paid_deepinfra_doctor(
+                profiles_path=resolved.provider_profiles,
+                profile_name=route.profile,
+                credential=credential,
+            )
+            report_payload = doctor_report.model_dump(mode="json")
+            _write_json(destination / f"{route.alias}.doctor.json", report_payload)
+        else:
+            lock = verify_deepinfra_model(
+                profile.deepinfra_model_spec,
+                environ={},
+            )
+            write_deepinfra_provider_lock(
+                lock,
+                lock_dir / f"{route.alias}.json",
+            )
+            report_payload = None
+        models[route.alias] = {
+            "profile": route.profile,
+            "request_model": lock.request_model,
+            "context_window": lock.context_window,
+            "max_output_tokens": lock.max_output_tokens,
+            "quantization": lock.quantization,
+            "metadata_verified": True,
+            "paid_strict_schema_call": report_payload,
+        }
+    return {
+        "schema_version": "mv_law_doctor_summary_v1",
+        "live_paid_call": live,
+        "model_count": len(models),
+        "models": models,
+        "output_dir": str(destination),
+        "ok": True,
+    }
+
+
+async def _run_pipeline(
+    *,
+    config_path: Path,
+    output_root: Path,
+    smoke: bool,
+) -> dict[str, Any]:
+    resolved = _load_and_validate_config(config_path)
+    layout = RunLayout.from_root(output_root)
+    application = await _run_application(
+        resolved=resolved,
+        layout=layout,
+        smoke=smoke,
+    )
+
+    # Withheld manifests and later snapshots are first opened after the seal.
+    score = _run_score(resolved=resolved, layout=layout)
+    lag = reproduce_lag(
+        manifest_path=resolved.lag_manifest,
+        output_dir=layout.lag,
+    )
+    return {
+        "schema_version": "mv_law_reproduction_summary_v1",
+        "mode": "smoke" if smoke else "full",
+        "output_dir": str(layout.root),
+        "application": {
+            "sealed": True,
+            "window_count": len(application["assignments"].assignments),
+            "seal_sha256": sha256_file(layout.application / "run_seal.json"),
+        },
+        "score": {
+            "protocol": score["scoring_protocol"],
+            "window_count": score["window_count"],
+            "unit_count": score["unit_count"],
+        },
+        "lag": {
+            "protocol": lag["lag_protocol"],
+            "input_case_count": lag["input_case_count"],
+        },
+        "complete": True,
+    }
+
+
+async def _run_application(
+    *,
+    resolved: ResolvedReviewerRunConfig,
+    layout: RunLayout,
+    smoke: bool,
+) -> dict[str, Any]:
+    verify_blind_application_bundle(
+        resolved.application_manifest,
+        expected_manifest_sha256=RETAINED_APPLICATION_MANIFEST_SHA256,
+    )
+    layout.application.mkdir(parents=True, exist_ok=True)
+    assignments = _initialize_or_verify_assignments(
+        resolved=resolved,
+        layout=layout,
+        smoke=smoke,
+    )
+    locks, credential = _initialize_or_verify_locks(
+        resolved=resolved,
+        layout=layout,
+    )
+    contract = build_run_contract(
+        reviewer_config_path=resolved.source_path,
+        provider_profiles_path=resolved.provider_profiles,
+        application_manifest_path=resolved.application_manifest,
+        assignments=assignments,
+        provider_locks=locks,
+        response_protocol=resolved.config.response_protocol,
+        scoring_protocol=resolved.config.scoring_protocol,
+        jobs=resolved.config.jobs,
+        plan_path_concurrency=resolved.config.plan_path_concurrency,
+    )
+    initialize_or_verify_run_contract(
+        application_dir=layout.application,
+        contract=contract,
+    )
+
+    seal_path = layout.application / "run_seal.json"
+    if seal_path.is_file():
+        verify_application_seal(layout.application)
+        return {"assignments": assignments, "contract": contract}
+
+    all_complete = _all_window_markers_exist(
+        application_dir=layout.application,
+        assignments=assignments,
+    )
+    if not all_complete and credential is None:
+        credential = acquire_deepinfra_credential()
+    if all_complete:
+        runners = {route.alias: _NoCallRunner() for route in assignments.models}
+    else:
+        assert credential is not None
+        runners = {
+            route.alias: build_deepinfra_runner(
+                profiles_path=resolved.provider_profiles,
+                profile_name=route.profile,
+                credential=credential,
+                max_parallel_requests=route.max_parallel_requests,
+                telemetry_path=(
+                    layout.application / "telemetry" / f"{route.alias}.jsonl"
+                ),
+                telemetry_session_id=contract.contract_sha256,
+                routing_identity=route.alias,
+            )
+            for route in assignments.models
+        }
+    await run_checkpointed_application(
+        manifest_path=resolved.application_manifest,
+        output_dir=layout.application,
+        assignments=assignments,
+        runners=runners,
+        contract_sha256=contract.contract_sha256,
+        jobs=resolved.config.jobs,
+        plan_path_concurrency=resolved.config.plan_path_concurrency,
+    )
+    return {"assignments": assignments, "contract": contract}
+
+
+def _initialize_or_verify_assignments(
+    *,
+    resolved: ResolvedReviewerRunConfig,
+    layout: RunLayout,
+    smoke: bool,
+) -> WindowAssignmentManifest:
+    manifest = load_model(
+        resolved.application_manifest,
+        BlindApplicationManifest,
+    )
+    windows = list(manifest.windows)
+    manifest_sha256 = sha256_file(resolved.application_manifest)
+    if smoke:
+        full = assign_windows(
+            windows=windows,
+            manifest_path=resolved.application_manifest,
+            blind_manifest_sha256=manifest_sha256,
+            models=resolved.config.models,
+        )
+        smallest = min(
+            full.assignments,
+            key=lambda item: (
+                item.estimated_input_bytes,
+                item.unit_count,
+                item.window_key,
+            ),
+        )
+        windows = [
+            window
+            for window in windows
+            if canonical_window_key(window) == smallest.window_key
+        ]
+        if len(windows) != 1:
+            raise RuntimeError("could not resolve deterministic smoke window")
+    expected = assign_windows(
+        windows=windows,
+        manifest_path=resolved.application_manifest,
+        blind_manifest_sha256=manifest_sha256,
+        models=resolved.config.models,
+    )
+    if layout.assignment.exists():
+        existing = load_assignment_manifest(layout.assignment)
+        if existing != expected:
+            raise RuntimeError(
+                "window assignments differ from this run mode or config; "
+                "use a fresh output directory"
+            )
+        return existing
+    write_assignment_manifest(expected, layout.assignment)
+    return expected
+
+
+def _initialize_or_verify_locks(
+    *,
+    resolved: ResolvedReviewerRunConfig,
+    layout: RunLayout,
+) -> tuple[dict[str, dict[str, Any]], DeepInfraCredential | None]:
+    layout.provider_locks.mkdir(parents=True, exist_ok=True)
+    credential: DeepInfraCredential | None = None
+    locks: dict[str, dict[str, Any]] = {}
+    for route in resolved.config.models:
+        lock_path = layout.provider_locks / f"{route.alias}.json"
+        if lock_path.exists():
+            lock = load_matching_deepinfra_lock(
+                profiles_path=resolved.provider_profiles,
+                profile_name=route.profile,
+                lock_path=lock_path,
+            )
+        else:
+            credential = credential or acquire_deepinfra_credential()
+            lock = verify_and_write_deepinfra_lock(
+                profiles_path=resolved.provider_profiles,
+                profile_name=route.profile,
+                credential=credential,
+                lock_path=lock_path,
+            )
+        locks[route.alias] = lock.model_dump(mode="json")
+    return locks, credential
+
+
+def _all_window_markers_exist(
+    *,
+    application_dir: Path,
+    assignments: WindowAssignmentManifest,
+) -> bool:
+    return all(
+        (
+            application_dir
+            / assignment.law
+            / "windows"
+            / assignment.window_key
+            / "completion.json"
+        ).is_file()
+        for assignment in assignments.assignments
+    )
+
+
+def _run_score(
+    *,
+    resolved: ResolvedReviewerRunConfig,
+    layout: RunLayout,
+) -> dict[str, Any]:
+    verify_application_seal(layout.application)
+    verify_reviewer_bundle(resolved.application_manifest.parent)
+    return score_legacy_sealed_run(
+        application_run_dir=layout.application,
+        application_manifest_path=resolved.application_manifest,
+        evaluation_manifest_path=resolved.evaluation_manifest,
+        assignment_manifest_path=layout.assignment,
+        output_dir=layout.score,
+    )
+
+
+def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
+    assignments: WindowAssignmentManifest | None = None
+    if layout.assignment.is_file():
+        assignments = load_assignment_manifest(layout.assignment)
+    completed: list[str] = []
+    unresolved_failures: list[str] = []
+    models: dict[str, dict[str, int]] = {}
+    if assignments is not None:
+        for route in assignments.models:
+            models[route.alias] = {"assigned": 0, "completed": 0, "open": 0}
+        for assignment in assignments.assignments:
+            marker = (
+                layout.application
+                / assignment.law
+                / "windows"
+                / assignment.window_key
+                / "completion.json"
+            )
+            failure = layout.application / "failures" / f"{assignment.window_key}.json"
+            models[assignment.model_alias]["assigned"] += 1
+            if marker.is_file():
+                completed.append(assignment.window_key)
+                models[assignment.model_alias]["completed"] += 1
+            else:
+                models[assignment.model_alias]["open"] += 1
+                if failure.is_file():
+                    unresolved_failures.append(assignment.window_key)
+
+    seal_state = _verified_state(
+        layout.application / "run_seal.json",
+        lambda: verify_application_seal(layout.application),
+    )
+    score_state = _verified_state(
+        layout.score / "score_completion.json",
+        lambda: verify_legacy_score(layout.score),
+    )
+    lag_state = _verified_state(
+        layout.lag / "lag_completion.json",
+        lambda: verify_lag_result(layout.lag),
+    )
+    response_count = (
+        sum(1 for _ in (layout.application / "responses").rglob("*.json"))
+        if (layout.application / "responses").is_dir()
+        else 0
+    )
+    total = 0 if assignments is None else len(assignments.assignments)
+    return {
+        "schema_version": "mv_law_run_status_v1",
+        "output_dir": str(layout.root),
+        "application": {
+            "state": seal_state,
+            "assigned_windows": total,
+            "completed_windows": len(completed),
+            "open_windows": total - len(completed),
+            "unresolved_failure_windows": sorted(unresolved_failures),
+            "journaled_structured_responses": response_count,
+            "models": models,
+        },
+        "score": {"state": score_state},
+        "lag": {"state": lag_state},
+        "complete": (
+            seal_state == "verified"
+            and score_state == "verified"
+            and lag_state == "verified"
+        ),
+    }
+
+
+def _verified_state(
+    completion_path: Path,
+    verifier: Any,
+) -> str:
+    if not completion_path.exists():
+        return "not_started"
+    try:
+        verifier()
+    except Exception as exc:
+        return f"invalid:{type(exc).__name__}"
+    return "verified"
+
+
+def _load_and_validate_config(path: Path) -> ResolvedReviewerRunConfig:
+    resolved = load_reviewer_config(path)
+    required = {
+        "application manifest": resolved.application_manifest,
+        "evaluation manifest": resolved.evaluation_manifest,
+        "lag manifest": resolved.lag_manifest,
+        "provider profiles": resolved.provider_profiles,
+    }
+    missing = [
+        label
+        for label, candidate in required.items()
+        if not candidate.is_file()
+    ]
+    if missing:
+        raise FileNotFoundError("missing configured files: " + ", ".join(missing))
+    return resolved
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _print_json(payload: dict[str, Any]) -> None:
+    print(json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2))
+
+
+__all__ = ["RunLayout", "build_parser", "inspect_run_status", "main"]

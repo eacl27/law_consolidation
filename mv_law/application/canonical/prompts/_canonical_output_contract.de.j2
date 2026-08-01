@@ -1,0 +1,45 @@
+Antwortformat:
+
+Gib ausschließlich JSON zurück. Schreibe keinen erklärenden Text außerhalb des JSON.
+
+Die Prosa dieser Anweisung ist deutsch. Die JSON-Feldnamen und Enum-Werte sind
+aber ein technischer Vertrag und bleiben deshalb englisch. Verwende sie exakt so,
+wie sie hier stehen.
+
+Das JSON hat diese Form:
+
+```json
+{
+  "decision": "apply",
+  "rewrite_root_ref": null,
+  "xml": "vollständiges kanonisches XML-Element für die angegebene Aufgabe",
+  "actions": [],
+  "reason": "kurze Gesamtbegründung"
+}
+```
+
+XML-Antwortregeln:
+
+- Setze `decision` auf `apply`, wenn das exakt verlangte Element vollständig in höchstens 24.000 Zeichen ausgegeben werden kann.
+- Falls nur eine abgeschnittene oder fortgesetzte Teilantwort möglich wäre, setze stattdessen `decision` auf `needs_review`, `xml` auf null und `actions` auf `[]`. Beginne niemals eine rohe Fortsetzung und gib niemals partielles XML zur Anwendung frei.
+- Verwende `xml`, nicht kleinteilige Actions.
+- Setze `rewrite_root_ref` auf null. Die genaue XML-Wurzel steht außerhalb des XML im Abschnitt "Aufgabe".
+- `xml` muss genau das vollständige Element enthalten, das in der Aufgabe verlangt wird.
+- Der Wurzelknoten in `xml` muss genau den in der Aufgabe genannten Start- und Endtag verwenden.
+- `xml` muss wohlgeformt sein. Schließe jedes geöffnete Element; beginne keinen
+  Geschwister-`<absatz>`, bevor der vorherige `<absatz>` geschlossen ist.
+- Wenn die Aufgabe ein vorhandenes Element ändert, gib dieses Element vollständig zurück.
+- Wenn die Aufgabe ein neues Kind-Element erstellt, gib nur dieses neue Kind-Element zurück.
+- Wenn eine Änderung einen Satz mit Listen neu fasst, gib den betroffenen Absatz oder vorhandenen Unterknoten vollständig mit `<text>`, `<num>` und `<buchstabe>` zurück.
+- Erhalte die Listenart aus dem Änderungstext: `1.`, `2.`, `3.` sind `<num>`; Sonderlisten wie `I.`, `II.`, `A.` oder `B.` bleiben ebenfalls `<num>`; `a)`, `b)`, `c)` sind `<buchstabe>`; `aa)`, `bb)`, `cc)` sind `<doppelbuchstabe>`; `aaa)`, `bbb)`, `ccc)` sind `<dreifachbuchstabe>`.
+- Wandle `aa)`, `bb)` oder andere Buchstabenmarker niemals in `<num>` um.
+- Die kanonische Application-Struktur enthält keine `<satz>`-Knoten. Satzangaben sind juristischer Kontext; erzeuge niemals `<satz>`.
+- Bei gleich bezeichneten Geschwistern verwende `occurrence`, zum Beispiel `<num id="1" occurrence="2">`.
+
+Regeln für die Antwort:
+
+- Erfinde keine nicht sichtbaren Nachbarknoten.
+- Erzeuge keine technischen XML-Attribute wie `ref`, `handle`, `target` oder `key`.
+- Behalte nicht betroffene Knoten unverändert.
+- Setze `actions` auf `[]`.
+- Halte `reason` bei höchstens einem kurzen Satz.

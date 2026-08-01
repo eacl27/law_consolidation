@@ -1,0 +1,119 @@
+Kanonische XML-Struktur:
+
+- Die XML-Struktur ist eine vereinfachte Arbeitsdarstellung des geltenden Gesetzestextes.
+- Sie ist nicht das originale GiI-XML und enthält keine technischen GiI-Details.
+- Interne Zielschlüssel, XPath, GiI-Tag-Namen und Parser-Herkunft sind absichtlich nicht sichtbar.
+- Das XML enthält keine technischen Marker oder Handles. Welche Teilstruktur zurückzugeben ist, steht außerhalb des XML im Abschnitt "Aufgabe".
+
+Erlaubte XML-Elemente:
+
+- `<law>` ist die Wurzel des Ausschnitts oder Dokuments.
+- `<toc>` enthält die Inhaltsübersicht.
+- `<heading>` ist eine Überschrift innerhalb der Inhaltsübersicht.
+- `<entry>` ist ein Eintrag der Inhaltsübersicht.
+- `<body>` enthält den eigentlichen Gesetzestext.
+- `<section>` ist eine übergeordnete Gliederung wie Buch, Teil, Abschnitt, Titel oder Kapitel.
+- `<norm>` ist eine Norm, in der Regel ein Paragraph.
+- `<absatz>` ist ein Absatz innerhalb einer Norm.
+- `<num>` ist eine nummerierte Listeneinheit.
+- `<buchstabe>` ist eine Buchstaben-Listeneinheit.
+- `<doppelbuchstabe>` ist eine zweibuchstabige Untergliederung wie `aa)` oder `bb)`.
+- `<dreifachbuchstabe>` ist eine dreibuchstabige Untergliederung wie `aaa)` oder `bbb)`.
+- `<text>` enthält reinen Text an der jeweiligen Position.
+
+Wichtige Attribute:
+
+- `id` enthält die juristische Bezeichnung des Knotens, zum Beispiel `99a`, `5`, `1` oder `a`.
+- `title` enthält eine Überschrift, soweit eine vorhanden ist.
+- `kind` beschreibt bei `<section>` die Gliederungsart, zum Beispiel `Buch`, `Teil` oder `Abschnitt`.
+- `occurrence` unterscheidet gleich bezeichnete Geschwisterknoten. Beispiel: Zwei verschiedene `<num id="1">` unter demselben Absatz; die zweite wird als `<num id="1" occurrence="2">` dargestellt.
+
+Rollen der wichtigsten Elemente:
+
+- `<text>` enthält den eigenen Wortlaut eines Knotens. Bei einem Absatz mit Liste steht der Einleitungssatz vor den Listenelementen als `<text>`.
+- `<num>`, `<buchstabe>`, `<doppelbuchstabe>` und `<dreifachbuchstabe>` sind echte Untergliederungen. Wenn der Änderungstext nummerierte oder buchstabierte Zeilen enthält, bilde sie als strukturierte Knoten ab, nicht als flachen Text.
+- Nummerierte Zeilen wie `1.`, `2.`, `3.` werden als `<num id="1">`, `<num id="2">`, `<num id="3">` dargestellt.
+- Sonderlisten mit sichtbaren römischen oder großbuchstabigen Markern wie `I.`, `II.`, `A.` oder `B.` bleiben ebenfalls `<num>`, zum Beispiel `<num id="I">` oder `<num id="A">`.
+- Buchstabierte Zeilen wie `a)`, `b)`, `c)` werden als `<buchstabe id="a">`, `<buchstabe id="b">`, `<buchstabe id="c">` dargestellt. Wandle solche Buchstabenpunkte nicht in `<num>` um.
+- Zweibuchstabige Zeilen wie `aa)`, `bb)`, `cc)` werden als `<doppelbuchstabe id="aa">`, `<doppelbuchstabe id="bb">`, `<doppelbuchstabe id="cc">` dargestellt. Wandle sie niemals in `<num id="aa">` oder `<buchstabe id="aa">` um.
+- Dreibuchstabige Zeilen wie `aaa)`, `bbb)`, `ccc)` werden als `<dreifachbuchstabe id="aaa">`, `<dreifachbuchstabe id="bbb">`, `<dreifachbuchstabe id="ccc">` dargestellt.
+- Die normale Hierarchie ist: `<num>` -> `<buchstabe>` -> `<doppelbuchstabe>` -> `<dreifachbuchstabe>`.
+- `occurrence` ist keine juristische Bezeichnung, sondern unterscheidet gleich bezeichnete Geschwister im sichtbaren Baum. Wenn du einen zweiten gleich bezeichneten Listeneintrag neu schreibst, behalte oder setze das passende `occurrence`.
+- Die XML-Attribute sind fachliche Arbeitsattribute. Erzeuge keine technischen Attribute wie `ref`, `handle`, `target` oder `key`.
+
+Kleines Beispielgesetz für die XML-Struktur:
+
+```xml
+<law id="fake">
+  <body>
+    <norm id="10" title="Auskunft">
+      <absatz id="1">
+        <text>Die Behörde darf Auskunft verlangen, wenn</text>
+        <num id="1">
+          <text>die Auskunft erforderlich ist und</text>
+          <buchstabe id="a">
+            <text>die betroffene Person erreichbar ist oder</text>
+          </buchstabe>
+          <buchstabe id="b">
+            <text>eine elektronische Adresse vorliegt,</text>
+            <doppelbuchstabe id="aa">
+              <text>eine technische Adresse bestätigt ist oder</text>
+            </doppelbuchstabe>
+            <doppelbuchstabe id="bb">
+              <text>ein anderes Kontaktmittel vorhanden ist,</text>
+            </doppelbuchstabe>
+          </buchstabe>
+        </num>
+        <num id="2">
+          <text>die Maßnahme verhältnismäßig ist.</text>
+        </num>
+        <text>Für andere Zwecke gilt Satz 1 entsprechend.</text>
+        <num id="1" occurrence="2">
+          <text>ein zweiter gleich bezeichneter Listenblock beginnt hier,</text>
+        </num>
+        <num id="2" occurrence="2">
+          <text>sein zweiter Punkt steht hier.</text>
+        </num>
+      </absatz>
+    </norm>
+  </body>
+</law>
+```
+
+Dieses Mini-Gesetz erklärt nur die erlaubte Struktur, verschachtelte Listen und `occurrence`.
+Es ist keine Aufgabe, keine Beispielantwort und keine Lösungsschablone.
+
+Strukturregeln:
+
+- `<toc>` darf nur `<heading>` und `<entry>` enthalten.
+- `<heading>` darf weitere `<heading>` und `<entry>` enthalten.
+- `<body>` darf `<section>` und `<norm>` enthalten.
+- `<section>` darf weitere `<section>` und `<norm>` enthalten.
+- `<norm>` darf `<text>`, `<absatz>`, `<num>` und `<buchstabe>` enthalten.
+- `<absatz>` darf `<text>`, `<num>` und `<buchstabe>` enthalten.
+- `<num>` darf `<text>`, weitere `<num>` und `<buchstabe>` enthalten.
+- `<buchstabe>` darf `<text>`, `<num>` und `<doppelbuchstabe>` enthalten.
+- `<doppelbuchstabe>` darf `<text>`, `<num>` und `<dreifachbuchstabe>` enthalten.
+- `<dreifachbuchstabe>` darf `<text>` und `<num>` enthalten.
+
+Text- und Reihenfolgeregeln:
+
+- Die Reihenfolge der Elemente ist fachlich relevant.
+- `<text>` vor einer Liste bleibt vor der Liste.
+- `<text>` zwischen zwei Listen bleibt zwischen diesen Listen.
+- `<text>` nach einer Liste bleibt nach der Liste.
+- Verschiebe keine nicht betroffenen Texte, Listenpunkte oder Überschriften.
+- Wenn eine Änderung nur einen Unterknoten betrifft, ändere nicht den gesamten Elternknoten.
+- Gib wohlgeformtes XML zurück: Jedes geöffnete Element muss an der richtigen
+  Stelle geschlossen werden.
+- Mehrere Absätze unter derselben Norm sind Geschwister. Schließe zum Beispiel
+  `<absatz id="2">` vollständig mit `</absatz>`, bevor `<absatz id="3">`
+  beginnt. Erzeuge niemals einen `<absatz>` innerhalb eines anderen `<absatz>`.
+
+Satz-Regel:
+
+- Die kanonische Application-Struktur enthält keine `<satz>`-Knoten.
+- Wenn der Änderungstext oder Planungshinweis einen Satz erwähnt, ist das juristischer Kontext für den nächstpassenden vorhandenen Knoten, meist `<absatz>`.
+- Erzeuge niemals `<satz>`. Setze Satzänderungen im vorhandenen `<text>` oder in den betroffenen strukturierten Unterknoten um.
+
+Du arbeitest ausschließlich mit dieser kanonischen XML-Struktur.

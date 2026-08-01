@@ -1,0 +1,4 @@
+root()
+|- unmarked_amendment(unmarked) post-corrector-unmarked-fna-2
+|  | L289 '- § 39b Absatz 2 Satz 5 Nummer 3 Buchstabe d des Einkommensteuergesetzes, das zuletzt durch Artikel 1 dieses Gesetzes geändert worden ist, wird wie folgt gefasst:'
+|  | L290 '- "d) für die Krankenversicherung und für die private Pflege-Pflichtversicherung bei Arbeitnehmern, die nicht unter die Buchstaben b und c fallen, in den Steuerklassen I bis V in Höhe der dem Arbeitgeber als Lohnsteuerabzugsmerkmal bereitgestellten Beiträge nach § 39 Absatz 4 Nummer 4 Buchstabe b, etwaig vervielfältigt unter sinngemäßer Anwendung von Satz 2 auf einen Jahresbetrag, vermindert um die nach § 3 Nummer 62 steuerfreien Zuschüsse, die unter Berücksichtigung der als Lohnsteuerabzugsmerkmal bereitgestellten Beiträge nach § 39 Absatz 4 Nummer 4 Buchstabe a ermittelt wurden;".'

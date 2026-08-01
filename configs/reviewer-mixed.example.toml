@@ -1,0 +1,28 @@
+schema_version = "mv_law_reviewer_config_v1"
+jobs = 8
+plan_path_concurrency = 2
+response_protocol = "bounded_structured_16k_v1"
+scoring_protocol = "legacy_v6_batch_attribution"
+
+[paths]
+application_manifest = "../data/application.json"
+evaluation_manifest = "../data/evaluation.json"
+lag_manifest = "../data/lag.json"
+provider_profiles = "deepinfra.yaml"
+
+[[models]]
+alias = "qwen36"
+profile = "deepinfra_qwen_parallel_4"
+weight = 1.0
+max_parallel_requests = 4
+
+# Add another exact, version-pinned profile to deepinfra.yaml and reference it
+# here. `mv-law doctor` resolves and freezes every exact DeepInfra version before
+# any window is assigned or any paid reproduction call is made. Each window is
+# permanently assigned to one model; calls never cross models within a window.
+#
+# [[models]]
+# alias = "second_model"
+# profile = "deepinfra_second_model"
+# weight = 1.0
+# max_parallel_requests = 4

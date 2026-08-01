@@ -1,0 +1,26 @@
+Änderungseinheit (vollständiger maßgeblicher Quelltext):
+```text
+{{ amendment_text }}
+```
+
+Kanonischer Zielausschnitt:
+```xml
+{{ canonical_xml }}
+```
+
+Aufgabe:
+{% if task_title %}{{ task_title }}{% else %}Kanonische XML-Änderung{% endif %}
+
+{% if task_instruction %}
+{{ task_instruction }}
+{% endif %}
+
+{% if safety_instruction %}
+Sicherheitshinweis:
+{{ safety_instruction }}
+{% endif %}
+
+{% if task_hint %}
+Zusätzlicher Hinweis:
+{{ task_hint }}
+{% endif %}

@@ -1,0 +1,57 @@
+[project]
+name = "mv-law-reviewer"
+version = "1.0.0"
+description = "Anonymous reviewer reproduction for blind German-law amendment application."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { file = "LICENSE" }
+dependencies = [
+    "jinja2>=3.1.6,<4.0.0",
+    "litellm>=1.80.0,<=1.80.10",
+    "lxml>=6.0.2,<7.0.0",
+    "pydantic>=2.12.5,<3.0.0",
+    "pyyaml>=6.0.3,<7.0.0",
+    "rapidfuzz>=3.8.1,<4.0.0",
+]
+
+[project.scripts]
+mv-law = "mv_law.repro.cli:main"
+
+[dependency-groups]
+dev = [
+    "build>=1.3.0,<2.0.0",
+    "pytest>=9.0.2,<10.0.0",
+    "ruff>=0.15.14,<0.16.0",
+]
+
+[build-system]
+requires = ["hatchling>=1.28.0,<2.0.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mv_law"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/mv_law",
+    "/configs",
+    "/data",
+    "/README.md",
+    "/LICENSE",
+    "/DATA_LICENSE.md",
+    "/THIRD_PARTY_NOTICES.md",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "live: requires a reviewer-supplied DeepInfra token and makes paid API calls",
+    "slow: exercises the full curated data bundle",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

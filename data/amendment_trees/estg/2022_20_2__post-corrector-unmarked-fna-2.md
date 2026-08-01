@@ -1,0 +1,15 @@
+root()
+|- unmarked_amendment(unmarked) post-corrector-unmarked-fna-2
+|  | L32 '§ 52 Absatz 35d des Einkommensteuergesetzes, das zuletzt durch Artikel 1 dieses Gesetzes geändert worden ist, wird wie folgt gefasst:'
+|  | L33 ''
+|  | L34 '"(35d) § 37 Absatz 3 Satz 3 ist auf Antrag des Steuerpflichtigen mit der Maßgabe anzuwenden, dass'
+|  | L35 ''
+|  | L36 '- 1. für den Veranlagungszeitraum 2019 an die Stelle des 15. Kalendermonats der 21. Kalendermonat und an die Stelle des 23. Kalendermonats der 28. Kalendermonat,'
+|  | L37 '- 2. für die Veranlagungszeiträume 2020 und 2021 an die Stelle des 15. Kalendermonats der 21. Kalender-'
+|  | L38 ''
+|  | L39 '- monat und an die Stelle des 23. Kalendermonats der 29. Kalendermonat,'
+|  | L40 '- 3. für den Veranlagungszeitraum 2022 an die Stelle des 15. Kalendermonats der 20. Kalendermonat und an die Stelle des 23. Kalendermonats der 28. Kalendermonat,'
+|  | L41 '- 4. für den Veranlagungszeitraum 2023 an die Stelle des 15. Kalendermonats der 18. Kalendermonat und an die Stelle des 23. Kalendermonats der 26. Kalendermonat und'
+|  | L42 '- 5. für den Veranlagungszeitraum 2024 an die Stelle des 15. Kalendermonats der 17. Kalendermonat und an die Stelle des 23. Kalendermonats der 25. Kalendermonat'
+|  | L43 ''
+|  | L44 'tritt."'

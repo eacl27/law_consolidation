@@ -1,0 +1,1 @@
+- 1a. In § 39e Absatz 10 werden nach der Angabe "ab 2005" die Wörter "und zur Ermittlung des Einkommens nach § 97a des Sechsten Buches Sozialgesetzbuch" eingefügt.
