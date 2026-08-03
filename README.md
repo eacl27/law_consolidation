@@ -1,5 +1,7 @@
 # MV-Law reviewer reproduction
 
+[![CI](https://github.com/eacl27/law_consolidation/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/eacl27/law_consolidation/actions/workflows/ci.yml)
+
 This anonymous artifact contains the code and reviewed inputs for two distinct
 experiments:
 
@@ -33,12 +35,10 @@ pipeline or a frozen archive of the original model run.
 
 Requirements are Bash, Python 3.12, and
 [`uv`](https://docs.astral.sh/uv/getting-started/installation/). Linux is tested
-in CI; no local GPU is required. From the anonymous URL supplied with the
-submission:
+in CI; no local GPU is required:
 
 ```bash
-export MV_LAW_REVIEWER_URL='<ANONYMOUS_REPOSITORY_URL>'
-git clone "$MV_LAW_REVIEWER_URL" mv_law_reviewer
+git clone https://github.com/eacl27/law_consolidation.git mv_law_reviewer
 cd mv_law_reviewer
 ./scripts/reproduce.sh offline runs/offline
 ```
@@ -49,9 +49,12 @@ metadata is present, regenerates the temporal result, and checks it against the
 committed paper-claim manifest. It makes no network model calls and needs no
 API token.
 
-The published source archive is also complete:
+The [versioned `v1.0.0` release](https://github.com/eacl27/law_consolidation/releases/tag/v1.0.0)
+attaches the complete source archive, code-only wheel, and `SHA256SUMS`. After
+downloading the source archive and checksum file:
 
 ```bash
+sha256sum --ignore-missing -c SHA256SUMS
 tar -xf mv_law_reviewer-1.0.0.tar.gz
 cd mv_law_reviewer-1.0.0
 ./scripts/reproduce.sh offline runs/offline
@@ -342,5 +345,6 @@ without that flag; it additionally requires exactly one local branch named
 
 The source distribution contains code, locked dependencies, configs, reviewed
 inputs, tests, reference claims, scripts, notices, and the container recipe.
-The release is not complete until its anonymous remote, CI run, source-archive
-checksum, and published commit are recorded by the publisher.
+The tagged GitHub release records the published commit, source archive, and
+checksums. GitHub Actions independently exercises the checkout, extracted
+source distribution, and container without making paid API calls.
