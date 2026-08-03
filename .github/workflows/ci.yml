@@ -53,8 +53,11 @@ jobs:
           docker build --tag mv-law-reviewer-ci .
           docker run --rm mv-law-reviewer-ci data verify
 
-      - name: Record and upload distribution checksums
-        run: sha256sum dist/*.tar.gz dist/*.whl > dist/SHA256SUMS
+      - name: Record and verify distribution checksums
+        run: |
+          cd dist
+          sha256sum *.tar.gz *.whl > SHA256SUMS
+          sha256sum -c SHA256SUMS
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
