@@ -9,6 +9,9 @@ For peer review, attribution may be given as "Anonymous Authors, MV_Law
 reviewer dataset (2026)." Named attribution can replace this after the
 anonymous-review period.
 
-This grant does not purport to license official German legal texts or other
-third-party source material. Their provenance is described in
-`THIRD_PARTY_NOTICES.md`.
+This grant applies field-by-field only to the authors' original selection,
+structuring, manifests, and annotations. It is not a wholesale license for
+every byte in a data file: `data/application.json`, the XML snapshots, and the
+Markdown amendment trees embed official German legal text. The grant does not
+apply to that text, which is supplied and reused on the separate bases
+documented in `THIRD_PARTY_NOTICES.md`, or to other third-party material.

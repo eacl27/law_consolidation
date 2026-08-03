@@ -307,16 +307,21 @@ docker run --rm -it \
 ## Licensing, provenance, and release limits
 
 Application code is Apache-2.0. Original annotations and manifests are offered
-under CC BY 4.0 as described in `DATA_LICENSE.md`. XML snapshots and short
-amendment-act excerpts contain official German legal text from *Gesetze im
-Internet* and the *Bundesgesetzblatt*; `THIRD_PARTY_NOTICES.md` records their
-provenance but does not grant rights in that third-party text. Public-release
-maintainers must independently resolve any required redistribution clearance.
+under CC BY 4.0 field-by-field as described in `DATA_LICENSE.md`. XML snapshots,
+Markdown amendment trees, and source-context fields in `data/application.json`
+contain official German legal text from *Gesetze im Internet* and the
+*Bundesgesetzblatt*; `THIRD_PARTY_NOTICES.md` records their provenance and the
+narrow reuse bases for that bundled text. *Gesetze im Internet* expressly makes
+German-language norms in all offered formats available for free use and reuse,
+while section 5(1) UrhG excludes laws and ordinances from copyright protection.
+The repository does not apply CC BY 4.0 to or purport to relicense official
+text; the source notice also identifies material outside these bases.
 
 Model use is governed by the reviewer's DeepInfra account, provider terms, and
-the applicable Qwen model terms. The legal snapshots are documentary research
-inputs, not authoritative current law, and neither operational application
-status nor target-key agreement establishes legal correctness.
+the applicable Qwen model terms. No model weights or model-repository files are
+bundled. The legal snapshots are documentary research inputs, not authoritative
+current law, and neither operational application status nor target-key
+agreement establishes legal correctness.
 
 ## Development and publication audit
 
@@ -338,5 +343,4 @@ without that flag; it additionally requires exactly one local branch named
 The source distribution contains code, locked dependencies, configs, reviewed
 inputs, tests, reference claims, scripts, notices, and the container recipe.
 The release is not complete until its anonymous remote, CI run, source-archive
-checksum, and third-party redistribution decision are recorded by the
-publisher.
+checksum, and published commit are recorded by the publisher.
