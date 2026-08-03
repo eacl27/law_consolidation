@@ -17,7 +17,7 @@ _EXPECTED_APPLICATION_WINDOWS = 149
 _EXPECTED_APPLICATION_UNITS = 1_862
 _EXPECTED_EVALUATION_WINDOWS = 149
 _EXPECTED_EVALUATION_UNITS = 1_862
-_EXPECTED_LAG_CASES = 1_870
+_EXPECTED_LAG_CASES = 1_862
 _EXPECTED_AMENDMENT_TREES = 1_862
 _EXPECTED_LINKED_SNAPSHOTS = 178
 _EXPECTED_INVENTORY_ITEMS = 2_043
@@ -33,13 +33,13 @@ RETAINED_EVALUATION_MANIFEST_SHA256 = (
     "c8dcfa3e788d1ff7ee746d893e6126ea66e9cb566ef8787c215c00fcae362e4f"
 )
 RETAINED_LAG_MANIFEST_SHA256 = (
-    "2df38c74b71faa55bb364e883d10df93587be5efa01d3f6f67a288021d3fa2f8"
+    "5a2b59f846e41541955c7aa1f43b813924dbcf7d72387e35013851a24368d26c"
 )
 RETAINED_INPUT_INVENTORY_SHA256 = (
-    "430a7ce5b016e1cc989e41f7699cee55765ef692ab2ffd95c3ed1d29b8714027"
+    "a689b724aa658741e771b37f440b7c8ea771fccb71a9b9534f3350e64dd933d2"
 )
 RETAINED_SHA256SUMS_SHA256 = (
-    "d5ded66b55d22cb3cc8145129c3e1053cf7e569e252b9a6c537d8adb9037b4ee"
+    "fbc21d2624f72e430c728eb03e57974f40753f2a830d43cfa6ac4529cd9ca81f"
 )
 
 _EXPECTED_INVENTORY_SUMMARY = {
@@ -51,10 +51,10 @@ _EXPECTED_INVENTORY_SUMMARY = {
     "evaluation_unit_count": 1_862,
     "evaluation_window_count": 149,
     "item_count": 2_043,
-    "lag_case_count": 1_870,
+    "lag_case_count": 1_862,
     "shared_snapshot_count": 120,
     "snapshot_file_count": 178,
-    "total_size_bytes": 303_992_597,
+    "total_size_bytes": 303_990_583,
 }
 _INVENTORY_ROLES = frozenset({"application", "evaluation", "lag"})
 
@@ -85,16 +85,12 @@ def verify_blind_application_bundle(
         raise RuntimeError("application manifest sha256 mismatch")
 
     application = load_model(manifest_path, BlindApplicationManifest)
-    application_units = sum(
-        len(window.source_units) for window in application.windows
-    )
+    application_units = sum(len(window.source_units) for window in application.windows)
     if (
         len(application.windows) != _EXPECTED_APPLICATION_WINDOWS
         or application_units != _EXPECTED_APPLICATION_UNITS
     ):
-        raise RuntimeError(
-            "blind application cohort differs from the retained closure"
-        )
+        raise RuntimeError("blind application cohort differs from the retained closure")
 
     referenced: dict[str, Path] = {
         application_manifest_path.name: manifest_path,
@@ -162,9 +158,7 @@ def _blind_input_path(manifest_path: Path, raw_path: str) -> Path:
     for part in relative.parts:
         cursor /= part
         if cursor.is_symlink():
-            raise RuntimeError(
-                f"blind application input uses a symlink: {raw_path}"
-            )
+            raise RuntimeError(f"blind application input uses a symlink: {raw_path}")
     resolved = resolve_manifest_path(manifest_path, raw_path)
     if not resolved.is_file():
         raise RuntimeError(f"blind application input is missing: {raw_path}")
@@ -252,12 +246,8 @@ def verify_reviewer_bundle(bundle_dir: Path) -> dict[str, Any]:
         checksum_path=checksum_path,
     )
 
-    application_units = sum(
-        len(window.source_units) for window in application.windows
-    )
-    evaluation_units = sum(
-        len(window.source_units) for window in evaluation.windows
-    )
+    application_units = sum(len(window.source_units) for window in application.windows)
+    evaluation_units = sum(len(window.source_units) for window in evaluation.windows)
     application_keys = {
         (
             window.law,
@@ -284,6 +274,15 @@ def verify_reviewer_bundle(bundle_dir: Path) -> dict[str, Any]:
             "application/evaluation unit identities differ: "
             f"application_only={len(application_keys - evaluation_keys)} "
             f"evaluation_only={len(evaluation_keys - application_keys)}"
+        )
+    lag_keys = {
+        (case.law, case.window, case.document_id, case.unit_id) for case in lag.cases
+    }
+    if application_keys != lag_keys:
+        identity_errors.append(
+            "application/lag unit identities differ: "
+            f"application_only={len(application_keys - lag_keys)} "
+            f"lag_only={len(lag_keys - application_keys)}"
         )
 
     tree_files = {
@@ -481,8 +480,7 @@ def _verify_inventory(
         errors.append("manifest.json has unexpected top-level fields")
     if manifest.get("schema_version") != "mv_law_reviewer_inputs_inventory_v1":
         errors.append(
-            "manifest.json schema_version must be "
-            "mv_law_reviewer_inputs_inventory_v1"
+            "manifest.json schema_version must be mv_law_reviewer_inputs_inventory_v1"
         )
     if manifest.get("summary") != _EXPECTED_INVENTORY_SUMMARY:
         errors.append("manifest.json summary differs from the retained closure")
@@ -519,10 +517,7 @@ def _verify_inventory(
             or any(not isinstance(role, str) or not role for role in roles)
         ):
             errors.append(f"inventory item {index} has invalid roles")
-        elif (
-            roles != sorted(set(roles))
-            or not set(roles).issubset(_INVENTORY_ROLES)
-        ):
+        elif roles != sorted(set(roles)) or not set(roles).issubset(_INVENTORY_ROLES):
             errors.append(
                 f"inventory item {index} roles must be sorted, unique, "
                 "and from the closed role set"
@@ -571,8 +566,7 @@ def _verify_inventory(
     actual_targets = {
         path.relative_to(bundle_dir).as_posix()
         for path in bundle_dir.rglob("*")
-        if path.is_file()
-        and path not in {inventory_path, bundle_dir / "SHA256SUMS"}
+        if path.is_file() and path not in {inventory_path, bundle_dir / "SHA256SUMS"}
     }
     errors.extend(
         f"file absent from manifest.json: {relative}"

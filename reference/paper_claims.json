@@ -1,0 +1,161 @@
+{
+  "schema_version": "mv_law_paper_claim_reference_v1",
+  "deterministic_temporal_lag": {
+    "verification_status": "verifiable_from_bundled_inputs",
+    "lag_summary_schema_version": "mv_law_temporal_lag_result_v1",
+    "lag_protocol": "reviewed_temporal_inputs_v1",
+    "distribution_cohort": "non-excluded cases",
+    "cohort_counts": {
+      "input_case_count": 1862,
+      "excluded_case_count": 89,
+      "comparable_case_count": 1773
+    },
+    "cohort_counts_by_law": {
+      "bgb": {
+        "input_case_count": 265,
+        "excluded_case_count": 1,
+        "comparable_case_count": 264
+      },
+      "stgb": {
+        "input_case_count": 279,
+        "excluded_case_count": 0,
+        "comparable_case_count": 279
+      },
+      "estg": {
+        "input_case_count": 951,
+        "excluded_case_count": 87,
+        "comparable_case_count": 864
+      },
+      "hgb": {
+        "input_case_count": 367,
+        "excluded_case_count": 1,
+        "comparable_case_count": 366
+      }
+    },
+    "documentary_visibility_bins": {
+      "measure": "to_date - gold_date",
+      "cohort": "non-excluded cases",
+      "bin_order": [
+        "before_effective_date",
+        "same_day",
+        "days_1_to_7",
+        "days_8_to_30",
+        "days_31_to_180",
+        "days_over_180"
+      ],
+      "definitions": {
+        "before_effective_date": "lag_days < 0",
+        "same_day": "lag_days == 0",
+        "days_1_to_7": "1 <= lag_days <= 7",
+        "days_8_to_30": "8 <= lag_days <= 30",
+        "days_31_to_180": "31 <= lag_days <= 180",
+        "days_over_180": "lag_days > 180"
+      },
+      "by_law": {
+        "bgb": {
+          "before_effective_date": 1,
+          "same_day": 223,
+          "days_1_to_7": 36,
+          "days_8_to_30": 1,
+          "days_31_to_180": 3,
+          "days_over_180": 0
+        },
+        "stgb": {
+          "before_effective_date": 21,
+          "same_day": 178,
+          "days_1_to_7": 57,
+          "days_8_to_30": 21,
+          "days_31_to_180": 2,
+          "days_over_180": 0
+        },
+        "estg": {
+          "before_effective_date": 16,
+          "same_day": 334,
+          "days_1_to_7": 273,
+          "days_8_to_30": 218,
+          "days_31_to_180": 22,
+          "days_over_180": 1
+        },
+        "hgb": {
+          "before_effective_date": 2,
+          "same_day": 242,
+          "days_1_to_7": 90,
+          "days_8_to_30": 23,
+          "days_31_to_180": 9,
+          "days_over_180": 0
+        }
+      },
+      "all_laws": {
+        "before_effective_date": 40,
+        "same_day": 977,
+        "days_1_to_7": 456,
+        "days_8_to_30": 263,
+        "days_31_to_180": 36,
+        "days_over_180": 1
+      }
+    }
+  },
+  "historical_application": {
+    "verification_status": "reference_not_verifiable_from_bundled_outputs",
+    "protocol": "historical_mixed_protocol",
+    "note": "These paper values are informational. The historical mixed-protocol application outputs needed to verify them are not bundled.",
+    "status_counts_by_law": {
+      "bgb": {
+        "units": 265,
+        "applied": 190,
+        "exception_rollback": 20,
+        "needs_review": 44,
+        "planning_failed": 6,
+        "no_diff_error": 5
+      },
+      "stgb": {
+        "units": 279,
+        "applied": 176,
+        "exception_rollback": 39,
+        "needs_review": 52,
+        "planning_failed": 12,
+        "no_diff_error": 0
+      },
+      "estg": {
+        "units": 951,
+        "applied": 720,
+        "exception_rollback": 122,
+        "needs_review": 102,
+        "planning_failed": 7,
+        "no_diff_error": 0
+      },
+      "hgb": {
+        "units": 367,
+        "applied": 273,
+        "exception_rollback": 40,
+        "needs_review": 46,
+        "planning_failed": 2,
+        "no_diff_error": 6
+      }
+    },
+    "status_counts": {
+      "applied": 1359,
+      "exception_rollback": 221,
+      "needs_review": 244,
+      "planning_failed": 27,
+      "no_diff_error": 11
+    },
+    "direct_targets": {
+      "recovered": 1666,
+      "gold": 5171,
+      "extras": 164,
+      "precision_percent": 91.0,
+      "recall_percent": 32.2,
+      "f1_percent": 47.6,
+      "rounded_to_decimal_places": 1
+    },
+    "exact_target_set": {
+      "matching": 1160,
+      "denominator": 1359
+    },
+    "joint_exact": {
+      "matching": 935,
+      "denominator": 1128
+    }
+  }
+}

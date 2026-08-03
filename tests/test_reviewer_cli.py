@@ -109,3 +109,34 @@ def test_explicit_lag_cannot_open_withheld_input_before_application_seal(
     assert result == 2
     assert lag_opened is False
     assert not (tmp_path / "unsealed" / "lag").exists()
+
+
+def test_standalone_lag_reproduces_offline_reference_without_application(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    output = tmp_path / "standalone"
+
+    result = main(
+        [
+            "lag",
+            "--standalone",
+            "--config",
+            "configs/reviewer.toml",
+            "--output",
+            str(output),
+        ]
+    )
+
+    assert result == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["input_case_count"] == 1_862
+    assert summary["comparable_case_count"] == 1_773
+    assert summary["documentary_visibility_bins"]["all_laws"]["same_day"] == 977
+    assert not (output / "application").exists()
+    assert (output / "lag" / "lag_completion.json").is_file()
+
+    assert main(["status", "--output", str(output)]) == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["lag"]["state"] == "verified"
+    assert status["complete"] is False

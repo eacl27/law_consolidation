@@ -36,6 +36,20 @@ _CATEGORY_NAMES = (
     "early_or_retroactive_visibility",
     "in_window",
 )
+_VISIBILITY_BIN_DEFINITIONS = {
+    "before_effective_date": "lag_days < 0",
+    "same_day": "lag_days == 0",
+    "days_1_to_7": "1 <= lag_days <= 7",
+    "days_8_to_30": "8 <= lag_days <= 30",
+    "days_31_to_180": "31 <= lag_days <= 180",
+    "days_over_180": "lag_days > 180",
+}
+_VISIBILITY_BIN_NAMES = tuple(_VISIBILITY_BIN_DEFINITIONS)
+_COHORT_COUNT_NAMES = (
+    "input_case_count",
+    "excluded_case_count",
+    "comparable_case_count",
+)
 _CSV_FIELDS = (
     "law",
     "document_id",
@@ -88,6 +102,9 @@ def reproduce_lag(
                 expected_manifest_sha256=expected_manifest_sha256,
                 expected_application_seal_sha256=application_seal_sha256,
                 expected_run_contract_sha256=run_contract_sha256,
+                require_unbound=(
+                    application_seal_sha256 is None and run_contract_sha256 is None
+                ),
             )
 
     manifest = load_model(manifest_path, LagManifest)
@@ -152,6 +169,7 @@ def verify_lag_result(
     expected_manifest_sha256: str = RETAINED_LAG_MANIFEST_SHA256,
     expected_application_seal_sha256: str | None = None,
     expected_run_contract_sha256: str | None = None,
+    require_unbound: bool = False,
 ) -> dict[str, Any]:
     """Verify a completed lag result and return its summary."""
 
@@ -162,6 +180,7 @@ def verify_lag_result(
         expected_manifest_sha256=expected_manifest_sha256,
         expected_application_seal_sha256=expected_application_seal_sha256,
         expected_run_contract_sha256=expected_run_contract_sha256,
+        require_unbound=require_unbound,
     )
 
 
@@ -177,9 +196,15 @@ def _derive_lag(
     excluded_special_cases: Counter[str] = Counter()
     publication_lags: list[int] = []
     visibility_lags: list[int] = []
+    visibility_bins: Counter[str] = Counter({name: 0 for name in _VISIBILITY_BIN_NAMES})
+    visibility_bins_by_law: dict[str, Counter[str]] = {}
+    input_cases_by_law: Counter[str] = Counter()
+    comparable_cases_by_law: Counter[str] = Counter()
+    excluded_cases_by_law: Counter[str] = Counter()
     rows: list[dict[str, Any]] = []
 
     for case in manifest.cases:
+        input_cases_by_law[case.law] += 1
         if case.special_case is not None:
             all_special_cases[case.special_case] += 1
         row: dict[str, Any] = {
@@ -225,6 +250,7 @@ def _derive_lag(
         if exclusion_reason is not None:
             row["exclusion_reason"] = exclusion_reason
             exclusions[exclusion_reason] += 1
+            excluded_cases_by_law[case.law] += 1
             if case.special_case is not None:
                 excluded_special_cases[case.special_case] += 1
         else:
@@ -236,8 +262,16 @@ def _derive_lag(
             assert isinstance(visibility_lag, int)
             row["included_in_distribution"] = True
             categories[category] += 1
+            comparable_cases_by_law[case.law] += 1
             publication_lags.append(publication_lag)
             visibility_lags.append(visibility_lag)
+            bin_name = _visibility_bin(visibility_lag)
+            visibility_bins[bin_name] += 1
+            law_bins = visibility_bins_by_law.setdefault(
+                case.law,
+                Counter({name: 0 for name in _VISIBILITY_BIN_NAMES}),
+            )
+            law_bins[bin_name] += 1
             if case.special_case is not None:
                 comparable_special_cases[case.special_case] += 1
         rows.append(row)
@@ -261,6 +295,14 @@ def _derive_lag(
         "input_case_count": len(manifest.cases),
         "comparable_case_count": comparable_count,
         "excluded_case_count": excluded_count,
+        "cohort_counts_by_law": {
+            law: {
+                "input_case_count": input_cases_by_law[law],
+                "excluded_case_count": excluded_cases_by_law[law],
+                "comparable_case_count": comparable_cases_by_law[law],
+            }
+            for law in sorted(input_cases_by_law)
+        },
         "counts": dict(sorted(categories.items())),
         "exclusions": dict(sorted(exclusions.items())),
         "special_case_counts": {
@@ -271,6 +313,15 @@ def _derive_lag(
         "distributions": {
             "publication_to_gold_date_days": _distribution(publication_lags),
             "documentary_visibility_lag_days": _distribution(visibility_lags),
+        },
+        "documentary_visibility_bins": {
+            "measure": "to_date - gold_date",
+            "cohort": "non-excluded cases",
+            "definitions": _VISIBILITY_BIN_DEFINITIONS,
+            "by_law": {
+                law: dict(bins) for law, bins in sorted(visibility_bins_by_law.items())
+            },
+            "all_laws": dict(visibility_bins),
         },
         "measure_definitions": {
             "publication_to_gold_date_days": "gold_date - published_at",
@@ -283,6 +334,20 @@ def _derive_lag(
     if comparable_count + excluded_count != len(manifest.cases):
         raise RuntimeError("lag derivation did not account for every input case")
     return summary, rows
+
+
+def _visibility_bin(lag_days: int) -> str:
+    if lag_days < 0:
+        return "before_effective_date"
+    if lag_days == 0:
+        return "same_day"
+    if lag_days <= 7:
+        return "days_1_to_7"
+    if lag_days <= 30:
+        return "days_8_to_30"
+    if lag_days <= 180:
+        return "days_31_to_180"
+    return "days_over_180"
 
 
 def _parse_case_dates(
@@ -349,6 +414,7 @@ def _verify_completed_lag(
     expected_manifest_sha256: str,
     expected_application_seal_sha256: str | None,
     expected_run_contract_sha256: str | None,
+    require_unbound: bool,
 ) -> dict[str, Any]:
     completion_path = output_dir / "lag_completion.json"
     if not completion_path.is_file() or completion_path.is_symlink():
@@ -362,6 +428,11 @@ def _verify_completed_lag(
         raise RuntimeError("lag completion marker has the wrong protocol")
     if completion.get("implementation_sha256") != _implementation_sha256():
         raise RuntimeError("lag result was produced by a different implementation")
+    if require_unbound and (
+        completion.get("application_seal_sha256") is not None
+        or completion.get("run_contract_sha256") is not None
+    ):
+        raise RuntimeError("standalone lag result is bound to an application run")
     if (
         expected_application_seal_sha256 is not None
         and completion.get("application_seal_sha256")
@@ -370,8 +441,7 @@ def _verify_completed_lag(
         raise RuntimeError("lag result belongs to a different application seal")
     if (
         expected_run_contract_sha256 is not None
-        and completion.get("run_contract_sha256")
-        != expected_run_contract_sha256
+        and completion.get("run_contract_sha256") != expected_run_contract_sha256
     ):
         raise RuntimeError("lag result belongs to a different run contract")
     manifest_sha256 = completion.get("lag_manifest_sha256")
@@ -447,6 +517,30 @@ def _verify_summary_arithmetic(summary: Mapping[str, Any]) -> None:
         or comparable_count + excluded_count != input_count
     ):
         raise RuntimeError("lag summary counts are inconsistent")
+    cohort_by_law = summary.get("cohort_counts_by_law")
+    if not isinstance(cohort_by_law, dict):
+        raise RuntimeError("lag per-law cohort counts are missing")
+    cohort_totals = Counter({name: 0 for name in _COHORT_COUNT_NAMES})
+    for law, law_counts in cohort_by_law.items():
+        if not isinstance(law, str) or not isinstance(law_counts, dict):
+            raise RuntimeError("lag per-law cohort counts are invalid")
+        if set(law_counts) != set(_COHORT_COUNT_NAMES) or any(
+            not isinstance(value, int) or isinstance(value, bool) or value < 0
+            for value in law_counts.values()
+        ):
+            raise RuntimeError(f"lag cohort counts are invalid: {law}")
+        if (
+            law_counts["excluded_case_count"] + law_counts["comparable_case_count"]
+            != law_counts["input_case_count"]
+        ):
+            raise RuntimeError(f"lag cohort counts are inconsistent: {law}")
+        cohort_totals.update(law_counts)
+    if dict(cohort_totals) != {
+        "input_case_count": input_count,
+        "excluded_case_count": excluded_count,
+        "comparable_case_count": comparable_count,
+    }:
+        raise RuntimeError("lag per-law cohort totals are inconsistent")
     distributions = summary.get("distributions")
     if not isinstance(distributions, dict):
         raise RuntimeError("lag summary distributions are missing")
@@ -460,6 +554,50 @@ def _verify_summary_arithmetic(summary: Mapping[str, Any]) -> None:
             or distribution.get("count") != comparable_count
         ):
             raise RuntimeError(f"lag distribution count is invalid: {name}")
+    bins = summary.get("documentary_visibility_bins")
+    if not isinstance(bins, dict):
+        raise RuntimeError("documentary visibility bins are missing")
+    if bins.get("measure") != "to_date - gold_date":
+        raise RuntimeError("documentary visibility bin measure is invalid")
+    if bins.get("cohort") != "non-excluded cases":
+        raise RuntimeError("documentary visibility bin cohort is invalid")
+    if bins.get("definitions") != _VISIBILITY_BIN_DEFINITIONS:
+        raise RuntimeError("documentary visibility bin definitions are invalid")
+    all_laws = bins.get("all_laws")
+    by_law = bins.get("by_law")
+    if not isinstance(all_laws, dict) or not isinstance(by_law, dict):
+        raise RuntimeError("documentary visibility bin breakdowns are invalid")
+    if set(by_law) != set(cohort_by_law):
+        raise RuntimeError("documentary visibility laws differ from cohort laws")
+    _verify_visibility_bin_counts(all_laws, label="all_laws")
+    if sum(all_laws.values()) != comparable_count:
+        raise RuntimeError("documentary visibility bins have the wrong total")
+    aggregate = Counter({name: 0 for name in _VISIBILITY_BIN_NAMES})
+    for law, law_counts in by_law.items():
+        if not isinstance(law, str) or not isinstance(law_counts, dict):
+            raise RuntimeError("documentary visibility law bins are invalid")
+        _verify_visibility_bin_counts(law_counts, label=law)
+        if sum(law_counts.values()) != cohort_by_law[law]["comparable_case_count"]:
+            raise RuntimeError(
+                f"documentary visibility law bins have the wrong total: {law}"
+            )
+        aggregate.update(law_counts)
+    if dict(aggregate) != all_laws:
+        raise RuntimeError("documentary visibility law bins are inconsistent")
+
+
+def _verify_visibility_bin_counts(
+    counts: Mapping[str, Any],
+    *,
+    label: str,
+) -> None:
+    if set(counts) != set(_VISIBILITY_BIN_NAMES):
+        raise RuntimeError(f"documentary visibility bin set is invalid: {label}")
+    if any(
+        not isinstance(value, int) or isinstance(value, bool) or value < 0
+        for value in counts.values()
+    ):
+        raise RuntimeError(f"documentary visibility bin count is invalid: {label}")
 
 
 def _verify_csv(path: Path, *, summary: Mapping[str, Any]) -> None:
@@ -485,6 +623,40 @@ def _verify_csv(path: Path, *, summary: Mapping[str, Any]) -> None:
         raise RuntimeError("lag CSV categories differ from the summary")
     if dict(sorted(csv_exclusions.items())) != summary["exclusions"]:
         raise RuntimeError("lag CSV exclusions differ from the summary")
+    csv_cohorts: dict[str, dict[str, int]] = {}
+    for row in rows:
+        counts = csv_cohorts.setdefault(
+            row["law"],
+            dict.fromkeys(_COHORT_COUNT_NAMES, 0),
+        )
+        counts["input_case_count"] += 1
+        if row["included_in_distribution"] == "True":
+            counts["comparable_case_count"] += 1
+        else:
+            counts["excluded_case_count"] += 1
+    if dict(sorted(csv_cohorts.items())) != summary["cohort_counts_by_law"]:
+        raise RuntimeError("lag CSV per-law cohorts differ from the summary")
+    csv_bins: Counter[str] = Counter({name: 0 for name in _VISIBILITY_BIN_NAMES})
+    csv_bins_by_law: dict[str, Counter[str]] = {}
+    for row in included:
+        try:
+            lag_days = int(row["documentary_visibility_lag_days"])
+        except ValueError as exc:
+            raise RuntimeError("lag CSV has an invalid visibility lag") from exc
+        name = _visibility_bin(lag_days)
+        csv_bins[name] += 1
+        law_bins = csv_bins_by_law.setdefault(
+            row["law"],
+            Counter({bin_name: 0 for bin_name in _VISIBILITY_BIN_NAMES}),
+        )
+        law_bins[name] += 1
+    expected_bins = summary["documentary_visibility_bins"]
+    if dict(csv_bins) != expected_bins["all_laws"]:
+        raise RuntimeError("lag CSV visibility bins differ from the summary")
+    if {
+        law: dict(counts) for law, counts in sorted(csv_bins_by_law.items())
+    } != expected_bins["by_law"]:
+        raise RuntimeError("lag CSV law visibility bins differ from the summary")
 
 
 def _artifact_hashes(root: Path, *, excluded: set[str]) -> dict[str, str]:

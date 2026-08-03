@@ -18,32 +18,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           version: "0.9.0"
           enable-cache: true
 
-      - name: Install locked dependencies
-        run: uv sync --frozen
-
-      - name: Test without live or paid API calls
-        run: uv run --frozen pytest -m "not live"
-
-      - name: Lint release code and fail on fatal project errors
-        run: |
-          uv run --frozen ruff check scripts/release_audit.py tests/test_release_audit.py
-          uv run --frozen ruff check --select E9,F63,F7,F82 mv_law tests
+      - name: Run the zero-cost reviewer reproduction
+        run: ./scripts/reproduce.sh offline runs/ci-offline
 
       - name: Build wheel and source distribution
         run: uv run --frozen python -m build
 
-      - name: Audit the publication tree
-        run: uv run --frozen python scripts/release_audit.py --content-only
+      - name: Verify the built source distribution in isolation
+        run: |
+          archive=$(find dist -maxdepth 1 -type f -name '*.tar.gz' -print -quit)
+          test -n "$archive"
+          extract_root=$(mktemp -d)
+          tar -xzf "$archive" -C "$extract_root"
+          package_root=$(find "$extract_root" -mindepth 1 -maxdepth 1 -type d -print -quit)
+          test -n "$package_root"
+          cd "$package_root"
+          bash scripts/reproduce.sh offline runs/sdist-check
+
+      - name: Verify the container without provider access
+        run: |
+          docker build --tag mv-law-reviewer-ci .
+          docker run --rm mv-law-reviewer-ci data verify
+
+      - name: Record and upload distribution checksums
+        run: sha256sum dist/*.tar.gz dist/*.whl > dist/SHA256SUMS
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mv-law-reviewer-distributions
+          path: dist/
+          if-no-files-found: error

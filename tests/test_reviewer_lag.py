@@ -71,7 +71,85 @@ def test_full_lag_reproduction_is_self_consistent_for_input_closure(
         output_dir=output,
     )
 
-    assert summary["input_case_count"] == 1_870
+    assert summary["input_case_count"] == 1_862
+    assert summary["comparable_case_count"] == 1_773
+    assert summary["excluded_case_count"] == 89
+    assert summary["cohort_counts_by_law"] == {
+        "bgb": {
+            "input_case_count": 265,
+            "excluded_case_count": 1,
+            "comparable_case_count": 264,
+        },
+        "estg": {
+            "input_case_count": 951,
+            "excluded_case_count": 87,
+            "comparable_case_count": 864,
+        },
+        "hgb": {
+            "input_case_count": 367,
+            "excluded_case_count": 1,
+            "comparable_case_count": 366,
+        },
+        "stgb": {
+            "input_case_count": 279,
+            "excluded_case_count": 0,
+            "comparable_case_count": 279,
+        },
+    }
+    assert summary["documentary_visibility_bins"] == {
+        "measure": "to_date - gold_date",
+        "cohort": "non-excluded cases",
+        "definitions": {
+            "before_effective_date": "lag_days < 0",
+            "same_day": "lag_days == 0",
+            "days_1_to_7": "1 <= lag_days <= 7",
+            "days_8_to_30": "8 <= lag_days <= 30",
+            "days_31_to_180": "31 <= lag_days <= 180",
+            "days_over_180": "lag_days > 180",
+        },
+        "by_law": {
+            "bgb": {
+                "before_effective_date": 1,
+                "same_day": 223,
+                "days_1_to_7": 36,
+                "days_8_to_30": 1,
+                "days_31_to_180": 3,
+                "days_over_180": 0,
+            },
+            "estg": {
+                "before_effective_date": 16,
+                "same_day": 334,
+                "days_1_to_7": 273,
+                "days_8_to_30": 218,
+                "days_31_to_180": 22,
+                "days_over_180": 1,
+            },
+            "hgb": {
+                "before_effective_date": 2,
+                "same_day": 242,
+                "days_1_to_7": 90,
+                "days_8_to_30": 23,
+                "days_31_to_180": 9,
+                "days_over_180": 0,
+            },
+            "stgb": {
+                "before_effective_date": 21,
+                "same_day": 178,
+                "days_1_to_7": 57,
+                "days_8_to_30": 21,
+                "days_31_to_180": 2,
+                "days_over_180": 0,
+            },
+        },
+        "all_laws": {
+            "before_effective_date": 40,
+            "same_day": 977,
+            "days_1_to_7": 456,
+            "days_8_to_30": 263,
+            "days_31_to_180": 36,
+            "days_over_180": 1,
+        },
+    }
     assert (
         summary["comparable_case_count"] + summary["excluded_case_count"]
         == summary["input_case_count"]
@@ -94,7 +172,7 @@ def test_full_lag_reproduction_is_self_consistent_for_input_closure(
         newline="",
     ) as handle:
         rows = list(csv.DictReader(handle))
-    assert len(rows) == 1_870
+    assert len(rows) == 1_862
     assert (
         sum(row["included_in_distribution"] == "True" for row in rows)
         == summary["comparable_case_count"]
@@ -128,6 +206,26 @@ def test_completed_lag_run_is_idempotent(tmp_path: Path) -> None:
         "lag_cases.csv": before["lag_cases.csv"],
         "lag_summary.json": before["lag_summary.json"],
     }
+
+
+def test_standalone_reuse_rejects_application_bound_lag_output(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "bound"
+    reproduce_lag(
+        manifest_path=DATA_DIR / "lag.json",
+        output_dir=output,
+        application_seal_sha256="a" * 64,
+        run_contract_sha256="b" * 64,
+    )
+
+    with pytest.raises(RuntimeError, match="bound to an application run"):
+        reproduce_lag(
+            manifest_path=DATA_DIR / "lag.json",
+            output_dir=output,
+        )
+    with pytest.raises(RuntimeError, match="bound to an application run"):
+        verify_lag_result(output, require_unbound=True)
 
 
 def test_special_cases_survive_comparable_and_excluded_rows(tmp_path: Path) -> None:
@@ -220,9 +318,7 @@ def test_tampered_or_incomplete_output_is_not_reused(tmp_path: Path) -> None:
         output_dir=bound_output,
     )
     changed_manifest = tmp_path / "changed-lag.json"
-    changed_payload = json.loads(
-        (DATA_DIR / "lag.json").read_text(encoding="utf-8")
-    )
+    changed_payload = json.loads((DATA_DIR / "lag.json").read_text(encoding="utf-8"))
     changed_payload["description"] = "a different valid input contract"
     changed_manifest.write_text(
         json.dumps(changed_payload, ensure_ascii=False, sort_keys=True) + "\n",

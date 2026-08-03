@@ -35,9 +35,7 @@ def _load_json(name: str) -> dict[str, Any]:
 def _all_keys(value: Any) -> set[str]:
     if isinstance(value, dict):
         return set(value) | {
-            key
-            for child in value.values()
-            for key in _all_keys(child)
+            key for child in value.values() for key in _all_keys(child)
         }
     if isinstance(value, list):
         return {key for child in value for key in _all_keys(child)}
@@ -76,10 +74,7 @@ def test_withheld_evaluation_contains_no_precomputed_diffs() -> None:
     assert len(manifest.windows) == 149
     assert sum(len(window.source_units) for window in manifest.windows) == 1_862
     assert not list(DATA_DIR.rglob("*.diff.json"))
-    assert not any(
-        "actual_diff" in path.parts
-        for path in DATA_DIR.rglob("*")
-    )
+    assert not any("actual_diff" in path.parts for path in DATA_DIR.rglob("*"))
 
 
 def test_lag_manifest_contains_inputs_not_derived_results() -> None:
@@ -89,10 +84,10 @@ def test_lag_manifest_contains_inputs_not_derived_results() -> None:
         {"category", "exclusion_counts", "expected_counts", "retrospective"}
     )
     manifest = LagManifest.model_validate(payload)
-    assert len(manifest.cases) == 1_870
+    assert len(manifest.cases) == 1_862
 
 
-def test_application_and_evaluation_unit_identities_match() -> None:
+def test_application_evaluation_and_lag_unit_identities_match() -> None:
     application = BlindApplicationManifest.model_validate(
         _load_json("application.json")
     )
@@ -107,7 +102,12 @@ def test_application_and_evaluation_unit_identities_match() -> None:
         for window in evaluation.windows
         for unit in window.source_units
     }
+    lag = LagManifest.model_validate(_load_json("lag.json"))
+    lag_ids = {
+        (case.law, case.window, case.document_id, case.unit_id) for case in lag.cases
+    }
     assert application_ids == evaluation_ids
+    assert application_ids == lag_ids
     assert len(application_ids) == 1_862
 
 
@@ -156,9 +156,7 @@ def test_blind_verifier_never_opens_withheld_metadata(
     )
     assert report["ok"] is True
     assert report["verified_file_count"] == 2_012
-    assert report["input_closure_sha256"] == (
-        RETAINED_BLIND_APPLICATION_CLOSURE_SHA256
-    )
+    assert report["input_closure_sha256"] == (RETAINED_BLIND_APPLICATION_CLOSURE_SHA256)
     assert all(Path(path).name not in forbidden for path in opened)
 
 
@@ -195,7 +193,7 @@ def test_complete_reviewer_data_closure() -> None:
         "application_units": 1_862,
         "evaluation_windows": 149,
         "evaluation_units": 1_862,
-        "lag_cases": 1_870,
+        "lag_cases": 1_862,
         "amendment_tree_files": 1_862,
         "linked_snapshot_files": 178,
         "inventory_items": 2_043,

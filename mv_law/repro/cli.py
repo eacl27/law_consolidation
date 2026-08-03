@@ -134,6 +134,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     lag = subparsers.add_parser("lag", help="reproduce temporal-lag analysis")
     _add_run_arguments(lag)
+    lag.add_argument(
+        "--standalone",
+        action="store_true",
+        help=(
+            "run the deterministic lag experiment without a paid application "
+            "run or seal"
+        ),
+    )
 
     status = subparsers.add_parser("status", help="inspect durable run progress")
     status.add_argument("--output", type=Path, required=True)
@@ -210,7 +218,11 @@ def _dispatch(args: argparse.Namespace) -> dict[str, Any]:
     if args.command == "lag":
         resolved = _load_and_validate_config(args.config)
         layout = RunLayout.from_root(args.output)
-        return _run_lag(resolved=resolved, layout=layout)
+        return _run_lag(
+            resolved=resolved,
+            layout=layout,
+            standalone=args.standalone,
+        )
     if args.command == "status":
         return inspect_run_status(RunLayout.from_root(args.output))
     raise AssertionError(f"unhandled command: {args.command}")
@@ -329,6 +341,9 @@ async def _run_pipeline(
             "protocol": lag["lag_protocol"],
             "input_case_count": lag["input_case_count"],
         },
+        "completion_semantics": (
+            "operational_pipeline_complete_not_application_quality_threshold"
+        ),
         "complete": True,
     }
 
@@ -365,10 +380,7 @@ async def _run_application_locked(
     sealed = seal_path.exists()
     if sealed:
         seal = verify_application_seal(layout.application)
-        if (
-            seal.input_closure_sha256
-            != blind_verification["input_closure_sha256"]
-        ):
+        if seal.input_closure_sha256 != blind_verification["input_closure_sha256"]:
             raise RuntimeError(
                 "sealed application belongs to a different input closure"
             )
@@ -444,9 +456,7 @@ async def _run_application_locked(
                     telemetry_path=(
                         layout.application / "telemetry" / f"{route.alias}.jsonl"
                     ),
-                    journal_dir=(
-                        layout.application / "responses" / route.alias
-                    ),
+                    journal_dir=(layout.application / "responses" / route.alias),
                     telemetry_session_id=contract.contract_sha256,
                     routing_identity=route.alias,
                     require_journal_outcomes=route.alias in assigned_aliases,
@@ -570,8 +580,7 @@ def _initialize_or_verify_locks(
         else:
             if not allow_create:
                 raise FileNotFoundError(
-                    "existing run contract is missing provider lock: "
-                    f"{route.alias}"
+                    f"existing run contract is missing provider lock: {route.alias}"
                 )
             credential = credential or acquire_deepinfra_credential()
             lock = verify_and_write_deepinfra_lock(
@@ -621,7 +630,14 @@ def _run_lag(
     *,
     resolved: ResolvedReviewerRunConfig,
     layout: RunLayout,
+    standalone: bool = False,
 ) -> dict[str, Any]:
+    if standalone:
+        verify_reviewer_bundle(resolved.application_manifest.parent)
+        return reproduce_lag(
+            manifest_path=resolved.lag_manifest,
+            output_dir=layout.lag,
+        )
     _seal, contract = _verify_current_application_contract(
         resolved=resolved,
         layout=layout,
@@ -630,9 +646,7 @@ def _run_lag(
     return reproduce_lag(
         manifest_path=resolved.lag_manifest,
         output_dir=layout.lag,
-        application_seal_sha256=sha256_file(
-            layout.application / "run_seal.json"
-        ),
+        application_seal_sha256=sha256_file(layout.application / "run_seal.json"),
         run_contract_sha256=contract.contract_sha256,
     )
 
@@ -758,15 +772,16 @@ def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
                 layout.score,
                 expected_application_seal_sha256=seal_sha256,
                 expected_assignment_sha256=(
-                    None
-                    if assignments is None
-                    else assignments.assignment_sha256
+                    None if assignments is None else assignments.assignment_sha256
                 ),
             ),
         )
     lag_completion = layout.lag / "lag_completion.json"
-    if lag_completion.exists() and (
-        seal_state != "verified" or contract_state != "verified"
+    standalone_lag = _is_standalone_lag_completion(lag_completion)
+    if (
+        lag_completion.exists()
+        and not standalone_lag
+        and (seal_state != "verified" or contract_state != "verified")
     ):
         lag_state = "invalid:UpstreamState"
     else:
@@ -776,6 +791,7 @@ def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
                 layout.lag,
                 expected_application_seal_sha256=seal_sha256,
                 expected_run_contract_sha256=contract_sha256,
+                require_unbound=standalone_lag,
             ),
         )
     response_count = (
@@ -812,6 +828,20 @@ def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
     }
 
 
+def _is_standalone_lag_completion(path: Path) -> bool:
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return (
+        isinstance(payload, dict)
+        and payload.get("application_seal_sha256") is None
+        and payload.get("run_contract_sha256") is None
+    )
+
+
 def _verified_state(
     completion_path: Path,
     verifier: Any,
@@ -832,9 +862,7 @@ def _load_and_validate_config(path: Path) -> ResolvedReviewerRunConfig:
         "provider profiles": resolved.provider_profiles,
     }
     missing = [
-        label
-        for label, candidate in required.items()
-        if not candidate.is_file()
+        label for label, candidate in required.items() if not candidate.is_file()
     ]
     if missing:
         raise FileNotFoundError("missing configured files: " + ", ".join(missing))
@@ -851,8 +879,7 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
 
 def _announce_model_lock(*, alias: str, profile: str, request_model: str) -> None:
     print(
-        "MODEL LOCK "
-        f"alias={alias} profile={profile} request_model={request_model}",
+        f"MODEL LOCK alias={alias} profile={profile} request_model={request_model}",
         file=sys.stderr,
         flush=True,
     )

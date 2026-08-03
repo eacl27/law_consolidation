@@ -68,16 +68,23 @@ _RUNTIME_OUTPUT_NAMES = frozenset(
 _SECRET_NAMES = frozenset(
     {
         ".env",
+        ".envrc",
         ".netrc",
-        "credentials.json",
+        "credentials",
+        "id_dsa",
+        "id_ecdsa",
         "id_ed25519",
         "id_rsa",
-        "secrets.json",
-        "secrets.yaml",
-        "secrets.yml",
+        "keys",
+        "keys.txt",
+        "secrets",
     }
 )
-_SECRET_SUFFIXES = frozenset({".key", ".p12", ".pfx", ".pem"})
+_SECRET_COMPONENTS = frozenset({"credentials", "keys", "secrets"})
+_SECRET_PREFIXES = (".env.", "credentials.", "secrets.")
+_SECRET_SUFFIXES = frozenset(
+    {".jks", ".kdbx", ".key", ".keystore", ".p12", ".pem", ".pfx", ".pk8", ".ppk"}
+)
 _SYNTHETIC_SECRET_TESTS = frozenset(
     {"tests/test_deepinfra_provider.py", "tests/test_provider_runtime.py"}
 )
@@ -222,7 +229,8 @@ def _path_findings(entry: TrackedEntry) -> Iterable[Finding]:
 
     if (
         basename in _SECRET_NAMES
-        or basename.startswith(".env.")
+        or basename.startswith(_SECRET_PREFIXES)
+        or any(part in _SECRET_COMPONENTS for part in lowered[:-1])
         or PurePosixPath(basename).suffix in _SECRET_SUFFIXES
     ):
         yield Finding(

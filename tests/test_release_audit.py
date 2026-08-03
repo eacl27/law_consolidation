@@ -7,6 +7,8 @@ import pytest
 
 from scripts.release_audit import audit_repository
 
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 
 def _git(root: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
@@ -30,6 +32,41 @@ def _repo(tmp_path: Path, files: dict[str, str] | None = None) -> Path:
 
 def _codes(root: Path) -> set[str]:
     return {finding.code for finding in audit_repository(root)}
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        ".env.local",
+        ".envrc",
+        ".netrc",
+        "config/credentials.toml",
+        "config/secrets.ini",
+        "credentials/reviewer.json",
+        "keys.txt",
+        "keys/reviewer.txt",
+        "private/id_ecdsa",
+        "private/reviewer.keystore",
+    ],
+)
+def test_gitignore_covers_local_credential_material(
+    tmp_path: Path, relative: str
+) -> None:
+    root = tmp_path / "ignore"
+    root.mkdir()
+    _git(root, "init", "-b", "main")
+    (root / ".gitignore").write_text(
+        (_PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        ["git", "check-ignore", "--quiet", "--no-index", relative],
+        cwd=root,
+        check=False,
+    )
+
+    assert result.returncode == 0
 
 
 def test_permits_anonymous_author_and_source_data(tmp_path: Path) -> None:
@@ -85,7 +122,22 @@ def test_content_only_mode_does_not_mask_content_findings(tmp_path: Path) -> Non
         ("publication/telemetry/qwen.jsonl", "tracked_output"),
         (".pytest_cache/state", "tracked_cache"),
         (".env", "tracked_secret"),
+        (".env.development.local", "tracked_secret"),
+        (".envrc", "tracked_secret"),
+        (".netrc", "tracked_secret"),
+        ("config/credentials.toml", "tracked_secret"),
+        ("config/secrets.ini", "tracked_secret"),
+        ("credentials/reviewer.json", "tracked_secret"),
+        ("keys.txt", "tracked_secret"),
+        ("keys/reviewer.txt", "tracked_secret"),
+        ("private/id_dsa", "tracked_secret"),
+        ("private/id_ecdsa", "tracked_secret"),
         ("keys/reviewer.pem", "tracked_secret"),
+        ("private/reviewer.jks", "tracked_secret"),
+        ("private/reviewer.kdbx", "tracked_secret"),
+        ("private/reviewer.keystore", "tracked_secret"),
+        ("private/reviewer.pk8", "tracked_secret"),
+        ("private/reviewer.ppk", "tracked_secret"),
     ],
 )
 def test_rejects_forbidden_tracked_paths(
@@ -153,6 +205,19 @@ def test_allows_environment_variable_placeholders(tmp_path: Path) -> None:
             )
         },
     )
+
+    assert audit_repository(root) == []
+
+
+@pytest.mark.parametrize(
+    "relative",
+    ["tests/test_deepinfra_provider.py", "tests/test_provider_runtime.py"],
+)
+def test_allows_synthetic_assignments_in_designated_tests(
+    tmp_path: Path, relative: str
+) -> None:
+    synthetic_assignment = "sec" + 'ret = "synthetic-test-value"\n'
+    root = _repo(tmp_path, {relative: synthetic_assignment})
 
     assert audit_repository(root) == []
 
