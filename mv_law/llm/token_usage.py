@@ -345,36 +345,6 @@ def load_token_usage_accumulator(path: Path) -> TokenUsageAccumulator:
     return accumulator
 
 
-def build_token_usage_summary(
-    telemetry_path: Path,
-    *,
-    run_status: str | None = None,
-) -> dict[str, Any]:
-    return load_token_usage_accumulator(telemetry_path).summary(
-        telemetry_path=telemetry_path,
-        run_status=run_status,
-    )
-
-
-def write_token_usage_summary(
-    telemetry_path: Path,
-    *,
-    summary_path: Path | None = None,
-    run_status: str | None = None,
-) -> dict[str, Any]:
-    destination = (
-        telemetry_path.with_name(TOKEN_USAGE_SUMMARY_NAME)
-        if summary_path is None
-        else summary_path
-    )
-    payload = build_token_usage_summary(
-        telemetry_path,
-        run_status=run_status,
-    )
-    _write_json_atomic(destination, payload)
-    return payload
-
-
 def read_telemetry_rows(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
@@ -523,8 +493,6 @@ __all__: Sequence[str] = [
     "TOKEN_USAGE_SUMMARY_SCHEMA_VERSION",
     "TokenUsageAccumulator",
     "TokenUsageSummaryError",
-    "build_token_usage_summary",
     "make_provider_call_id",
     "read_telemetry_rows",
-    "write_token_usage_summary",
 ]

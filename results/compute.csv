@@ -1,0 +1,12 @@
+runs,gpu,device_hours,note
+"qwen_seed0, qwen_seed1, qwen_seed2, no_planner, given_targets, direct_editing",H200,14.0150,initial six Qwen runs; two GPUs per run
+gemma4,A40,4.2113,reported Gemma 4 pipeline; two GPUs
+given_targets_enforced,H200,1.9884,reported pipeline with reviewed targets enforced; two GPUs
+limits_max,H200,3.8176,reported pipeline with largest context-allowed token limit; two GPUs
+prior_prompt,H200,5.3260,reported direct editing with published prompt (three resumed intervals); two GPUs
+no_planner_seed1,H200,2.0060,reported no-planner repeat at seed 1; two GPUs
+no_planner_seed2,H200,2.2994,reported no-planner repeat at seed 2; two GPUs
+"direct_editing_seed1, direct_editing_seed2",H200,4.3337,JSON direct-editing repeats at seeds 1 and 2; two GPUs per run
+"limits_131072, direct_editing_long_sections",H200,8.7176,"supplemental 131,072-token cap runs; two GPUs per run"
+"runs 2, 3, 5, 6 and 7 with whitespace allowed",H200,14.2959,not reported in the paper; two GPUs per run
+run 4 with whitespace allowed,A40,32.5800,not reported in the paper; two GPUs

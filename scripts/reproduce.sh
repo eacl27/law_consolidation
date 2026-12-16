@@ -7,7 +7,7 @@ usage() {
     "       $0 smoke  [OUTPUT]" \
     "       $0 full   [OUTPUT]" \
     "" \
-    "offline: zero-cost integrity, tests, lint, lag reproduction, claim check" \
+    "offline: zero-cost integrity, tests, lint, numbers of the paper" \
     "smoke:   paid provider preflight plus the smallest retained window" \
     "full:    paid preflight, smoke, and all 149 retained windows" \
     "" \
@@ -47,12 +47,14 @@ case "${mode}" in
   offline)
     uv run --frozen pytest -q -m "not live"
     uv run --frozen ruff check \
-      scripts tests/test_release_audit.py mv_law/repro \
+      scripts tests/test_release_audit.py tests/analysis analysis mv_law/repro \
       mv_law/llm/deepinfra.py mv_law/llm/provider.py
-    uv run --frozen ruff check --select E9,F63,F7,F82 mv_law tests scripts
+    uv run --frozen ruff check --select E9,F63,F7,F82 mv_law tests scripts experiments
     if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
       uv run --frozen python scripts/release_audit.py --content-only
     fi
+    uv run --frozen python -m analysis.paper --check
+    # Timing table of release v1.0.0.
     uv run --frozen mv-law lag --standalone \
       --config configs/reviewer.toml \
       --output "${output}"

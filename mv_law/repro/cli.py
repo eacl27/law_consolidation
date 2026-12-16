@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from mv_law.baselines.rule_applier import RULE_BASELINE_VERSION, NoModelRunner
 from mv_law.llm import verify_deepinfra_model, write_deepinfra_provider_lock
 from mv_law.repro.checkpoint import (
     application_run_lock,
@@ -34,13 +35,25 @@ from mv_law.repro.data import (
     verify_reviewer_bundle,
 )
 from mv_law.repro.io import load_model, sha256_file
-from mv_law.repro.lag import reproduce_lag, verify_lag_result
-from mv_law.repro.models import BlindApplicationManifest, RunSeal
+from mv_law.repro.local_runtime import (
+    LocalEndpointCredential,
+    acquire_local_credential,
+    build_local_runner,
+    is_local_profile,
+    load_local_runtime_profile,
+    load_matching_local_lock,
+    run_local_doctor,
+    verify_and_write_local_lock,
+    verify_current_local_endpoints,
+)
+from mv_law.repro.models import BlindApplicationManifest, EvaluationManifest, RunSeal
+from mv_law.repro.plan_donor import DonorPlanRunner, PlanDonor
 from mv_law.repro.provider_runtime import (
     DeepInfraCredential,
     acquire_deepinfra_credential,
     build_deepinfra_runner,
     build_deepinfra_telemetry_finalizer,
+    build_telemetry_finalizer_for_profile,
     load_deepinfra_runtime_profile,
     load_matching_deepinfra_lock,
     run_paid_deepinfra_doctor,
@@ -49,15 +62,19 @@ from mv_law.repro.provider_runtime import (
 )
 from mv_law.repro.routing import (
     WindowAssignmentManifest,
+    WindowSubset,
     assign_windows,
     canonical_window_key,
     load_assignment_manifest,
+    load_window_subset,
     write_assignment_manifest,
 )
-from mv_law.repro.scoring import (
-    score_legacy_sealed_run,
-    verify_legacy_score,
-)
+
+# The scoring closure (``mv_law.repro.scoring``, ``mv_law.repro.lag`` and what
+# only they import) is deliberately not imported here. The application stage
+# must run without it, so ``_run_score``, ``_run_lag`` and
+# ``inspect_run_status`` import it themselves; ``tests/test_hash_closures.py``
+# fails on any other import of it from application code.
 
 DEFAULT_CONFIG = Path("configs/reviewer.toml")
 
@@ -90,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="mv-law",
         description="Blind MV-Law application and reviewer reproduction",
     )
-    parser.add_argument("--version", action="version", version="%(prog)s 1.0.0")
+    parser.add_argument("--version", action="version", version="%(prog)s 2.0.0")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     data = subparsers.add_parser("data", help="verify retained input data")
@@ -127,6 +144,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--confirm-full-run",
         action="store_true",
         help="acknowledge that the full provider run is paid and long-running",
+    )
+
+    apply = subparsers.add_parser(
+        "apply",
+        help="run and seal the blind application stage only (no scoring)",
+    )
+    _add_run_arguments(apply)
+    apply.add_argument(
+        "--windows-file",
+        type=Path,
+        default=None,
+        help=(
+            "JSON file with the window keys to run "
+            "(schema mv_law_window_subset_v1); without it all windows run"
+        ),
+    )
+    apply.add_argument(
+        "--confirm-full-run",
+        action="store_true",
+        help="required when no --windows-file is given",
     )
 
     score = subparsers.add_parser("score", help="score a sealed application run")
@@ -211,6 +248,19 @@ def _dispatch(args: argparse.Namespace) -> dict[str, Any]:
                 smoke=False,
             )
         )
+    if args.command == "apply":
+        if args.windows_file is None and not args.confirm_full_run:
+            raise RuntimeError(
+                "applying all windows requires --confirm-full-run; "
+                "use --windows-file for a subset"
+            )
+        return asyncio.run(
+            _apply_only(
+                config_path=args.config,
+                output_root=args.output,
+                windows_file=args.windows_file,
+            )
+        )
     if args.command == "score":
         resolved = _load_and_validate_config(args.config)
         layout = RunLayout.from_root(args.output)
@@ -249,6 +299,13 @@ async def _doctor(
     destination = output_dir.resolve()
     lock_dir = destination / "provider_locks"
     lock_dir.mkdir(parents=True, exist_ok=True)
+    if _uses_local_endpoints(resolved):
+        return await _doctor_local(
+            resolved=resolved,
+            destination=destination,
+            lock_dir=lock_dir,
+            live=live,
+        )
     credential: DeepInfraCredential | None = None
     models: dict[str, Any] = {}
     for route in resolved.config.models:
@@ -306,6 +363,60 @@ async def _doctor(
     }
 
 
+async def _doctor_local(
+    *,
+    resolved: ResolvedReviewerRunConfig,
+    destination: Path,
+    lock_dir: Path,
+    live: bool,
+) -> dict[str, Any]:
+    """Doctor for self-hosted endpoints: observe them, optionally call each."""
+
+    credential = acquire_local_credential()
+    models: dict[str, Any] = {}
+    for route in resolved.config.models:
+        lock = verify_and_write_local_lock(
+            profiles_path=resolved.provider_profiles,
+            profile_name=route.profile,
+            credential=credential,
+            lock_path=lock_dir / f"{route.alias}.json",
+        )
+        _announce_model_lock(
+            alias=route.alias,
+            profile=route.profile,
+            request_model=lock.request_model,
+        )
+        report_payload = None
+        if live:
+            report_payload = await run_local_doctor(
+                profiles_path=resolved.provider_profiles,
+                profile_name=route.profile,
+                credential=credential,
+            )
+            _write_json(destination / f"{route.alias}.doctor.json", report_payload)
+        models[route.alias] = {
+            "profile": route.profile,
+            "request_model": lock.request_model,
+            "context_window": lock.context_window,
+            "served_max_model_len": lock.served_max_model_len,
+            "server_version": lock.server_version,
+            "revision": lock.revision,
+            "revision_evidence": lock.revision_evidence,
+            "endpoint_count": lock.endpoint_count_at_lock,
+            "metadata_verified": True,
+            "strict_schema_call": report_payload,
+        }
+    return {
+        "schema_version": "mv_law_doctor_summary_v1",
+        "live_paid_call": False,
+        "live_local_call": live,
+        "model_count": len(models),
+        "models": models,
+        "output_dir": str(destination),
+        "ok": True,
+    }
+
+
 async def _run_pipeline(
     *,
     config_path: Path,
@@ -348,11 +459,43 @@ async def _run_pipeline(
     }
 
 
+async def _apply_only(
+    *,
+    config_path: Path,
+    output_root: Path,
+    windows_file: Path | None,
+) -> dict[str, Any]:
+    """Run and seal the application stage; open no withheld input."""
+
+    resolved = _load_and_validate_config(config_path)
+    layout = RunLayout.from_root(output_root)
+    subset = None if windows_file is None else load_window_subset(windows_file)
+    application = await _run_application(
+        resolved=resolved,
+        layout=layout,
+        smoke=False,
+        window_subset=subset,
+    )
+    return {
+        "schema_version": "mv_law_application_summary_v1",
+        "mode": "subset" if subset is not None else "full",
+        "window_subset": None if subset is None else subset.name,
+        "output_dir": str(layout.root),
+        "application": {
+            "sealed": True,
+            "window_count": len(application["assignments"].assignments),
+            "seal_sha256": sha256_file(layout.application / "run_seal.json"),
+        },
+        "scored": False,
+    }
+
+
 async def _run_application(
     *,
     resolved: ResolvedReviewerRunConfig,
     layout: RunLayout,
     smoke: bool,
+    window_subset: WindowSubset | None = None,
 ) -> dict[str, Any]:
     blind_verification = verify_blind_application_bundle(
         resolved.application_manifest,
@@ -365,6 +508,7 @@ async def _run_application(
             layout=layout,
             smoke=smoke,
             blind_verification=blind_verification,
+            window_subset=window_subset,
         )
 
 
@@ -374,6 +518,7 @@ async def _run_application_locked(
     layout: RunLayout,
     smoke: bool,
     blind_verification: dict[str, Any],
+    window_subset: WindowSubset | None = None,
 ) -> dict[str, Any]:
     layout.application.mkdir(parents=True, exist_ok=True)
     seal_path = layout.application / "run_seal.json"
@@ -394,16 +539,28 @@ async def _run_application_locked(
         layout=layout,
         smoke=smoke,
         allow_create=allow_initialization,
+        window_subset=window_subset,
     )
     all_complete = _all_window_markers_exist(
         application_dir=layout.application,
         assignments=assignments,
     )
-    locks, credential = _initialize_or_verify_locks(
-        resolved=resolved,
-        layout=layout,
-        allow_create=allow_initialization,
-    )
+    rule_run = resolved.config.executor == "rule_applier"
+    locks: dict[str, dict[str, Any]]
+    credential: DeepInfraCredential | LocalEndpointCredential | None
+    if rule_run:
+        # No provider: the lock names the rule set instead of a model.
+        locks = {
+            route.alias: {"executor": RULE_BASELINE_VERSION, "request_model": "none"}
+            for route in resolved.config.models
+        }
+        credential = None
+    else:
+        locks, credential = _initialize_or_verify_locks(
+            resolved=resolved,
+            layout=layout,
+            allow_create=allow_initialization,
+        )
     contract = build_run_contract(
         reviewer_config_path=resolved.source_path,
         provider_profiles_path=resolved.provider_profiles,
@@ -415,6 +572,7 @@ async def _run_application_locked(
         scoring_protocol=resolved.config.scoring_protocol,
         jobs=resolved.config.jobs,
         plan_path_concurrency=resolved.config.plan_path_concurrency,
+        information_condition=resolved.config.information_condition,
     )
     initialize_or_verify_run_contract(
         application_dir=layout.application,
@@ -427,17 +585,69 @@ async def _run_application_locked(
             raise RuntimeError("sealed application belongs to a different run contract")
         return {"assignments": assignments, "contract": contract}
 
+    if rule_run:
+        await run_checkpointed_application(
+            manifest_path=resolved.application_manifest,
+            output_dir=layout.application,
+            assignments=assignments,
+            runners={route.alias: NoModelRunner() for route in assignments.models},
+            contract_sha256=contract.contract_sha256,
+            input_closure_sha256=blind_verification["input_closure_sha256"],
+            jobs=resolved.config.jobs,
+            plan_path_concurrency=resolved.config.plan_path_concurrency,
+            lock_already_held=True,
+            executor="rule_applier",
+            dependency_planner=resolved.config.dependency_planner,
+        )
+        return {"assignments": assignments, "contract": contract}
+
+    # The supplied-targets condition is the one labelled exception to the
+    # blind boundary: it reads the reviewed target keys before the seal.
+    oracle_targets = (
+        _load_supplied_targets(resolved)
+        if resolved.config.information_condition == "oracle_targets"
+        else None
+    )
+    # Plans reused from a sealed donor run; the donor's seal is named in the
+    # run configuration and therefore bound by the run contract.
+    plan_donor = (
+        None
+        if resolved.config.plan_donor_seal_sha256 is None
+        else PlanDonor.load(
+            expected_seal_sha256=resolved.config.plan_donor_seal_sha256,
+        )
+    )
     needs_generation = not all_complete
+    local = _uses_local_endpoints(resolved)
     if not all_complete and credential is None:
-        credential = acquire_deepinfra_credential()
+        credential = (
+            acquire_local_credential() if local else acquire_deepinfra_credential()
+        )
     if needs_generation:
         assert credential is not None
         for route in resolved.config.models:
-            verify_current_deepinfra_pin(
-                profiles_path=resolved.provider_profiles,
-                profile_name=route.profile,
-                credential=credential,
-            )
+            if local:
+                assert isinstance(credential, LocalEndpointCredential)
+                verify_current_local_endpoints(
+                    profiles_path=resolved.provider_profiles,
+                    profile_name=route.profile,
+                    credential=credential,
+                    lock=load_matching_local_lock(
+                        profiles_path=resolved.provider_profiles,
+                        profile_name=route.profile,
+                        lock_path=layout.provider_locks / f"{route.alias}.json",
+                    ),
+                    observation_log=(
+                        layout.application / "endpoint_observations.jsonl"
+                    ),
+                )
+            else:
+                assert isinstance(credential, DeepInfraCredential)
+                verify_current_deepinfra_pin(
+                    profiles_path=resolved.provider_profiles,
+                    profile_name=route.profile,
+                    credential=credential,
+                )
             _announce_model_lock(
                 alias=route.alias,
                 profile=route.profile,
@@ -450,25 +660,38 @@ async def _run_application_locked(
         }
         try:
             for route in assignments.models:
-                runners[route.alias] = build_deepinfra_telemetry_finalizer(
-                    profiles_path=resolved.provider_profiles,
-                    profile_name=route.profile,
-                    telemetry_path=(
+                finalizer_arguments = {
+                    "telemetry_path": (
                         layout.application / "telemetry" / f"{route.alias}.jsonl"
                     ),
-                    journal_dir=(layout.application / "responses" / route.alias),
-                    telemetry_session_id=contract.contract_sha256,
-                    routing_identity=route.alias,
-                    require_journal_outcomes=route.alias in assigned_aliases,
-                )
+                    "journal_dir": layout.application / "responses" / route.alias,
+                    "telemetry_session_id": contract.contract_sha256,
+                    "routing_identity": route.alias,
+                    "require_journal_outcomes": route.alias in assigned_aliases,
+                }
+                if local:
+                    runners[route.alias] = build_telemetry_finalizer_for_profile(
+                        profile=load_local_runtime_profile(
+                            profiles_path=resolved.provider_profiles,
+                            profile_name=route.profile,
+                        ),
+                        **finalizer_arguments,
+                    )
+                else:
+                    runners[route.alias] = build_deepinfra_telemetry_finalizer(
+                        profiles_path=resolved.provider_profiles,
+                        profile_name=route.profile,
+                        **finalizer_arguments,
+                    )
         except BaseException:
             for runner in runners.values():
                 runner.close_telemetry_writer()
             raise
     else:
         assert credential is not None
+        build_runner = build_local_runner if local else build_deepinfra_runner
         runners = {
-            route.alias: build_deepinfra_runner(
+            route.alias: build_runner(
                 profiles_path=resolved.provider_profiles,
                 profile_name=route.profile,
                 credential=credential,
@@ -491,6 +714,14 @@ async def _run_application_locked(
         jobs=resolved.config.jobs,
         plan_path_concurrency=resolved.config.plan_path_concurrency,
         lock_already_held=True,
+        executor=resolved.config.executor,
+        dependency_planner=resolved.config.dependency_planner,
+        direct_edit_max_characters=resolved.config.direct_edit_max_characters,
+        given_targets_check=resolved.config.given_targets_check,
+        record_transaction_changes=resolved.config.record_transaction_changes,
+        plan_runner=None if plan_donor is None else DonorPlanRunner(plan_donor),
+        run_notes=None if plan_donor is None else plan_donor.summary,
+        oracle_targets=oracle_targets,
     )
     return {"assignments": assignments, "contract": contract}
 
@@ -501,6 +732,7 @@ def _initialize_or_verify_assignments(
     layout: RunLayout,
     smoke: bool,
     allow_create: bool,
+    window_subset: WindowSubset | None = None,
 ) -> WindowAssignmentManifest:
     manifest = load_model(
         resolved.application_manifest,
@@ -508,6 +740,23 @@ def _initialize_or_verify_assignments(
     )
     windows = list(manifest.windows)
     manifest_sha256 = sha256_file(resolved.application_manifest)
+    if smoke and window_subset is not None:
+        raise RuntimeError("the smoke run takes no window subset")
+    if window_subset is not None:
+        # The subset names windows of the blind manifest only; no withheld
+        # input is read to resolve it.
+        wanted = set(window_subset.window_keys)
+        windows = [
+            window for window in windows if canonical_window_key(window) in wanted
+        ]
+        unknown = sorted(
+            wanted.difference(canonical_window_key(window) for window in windows)
+        )
+        if unknown:
+            raise RuntimeError(
+                "window subset names windows that the application manifest "
+                "does not hold: " + ", ".join(unknown)
+            )
     if smoke:
         full = assign_windows(
             windows=windows,
@@ -557,7 +806,10 @@ def _initialize_or_verify_locks(
     resolved: ResolvedReviewerRunConfig,
     layout: RunLayout,
     allow_create: bool,
-) -> tuple[dict[str, dict[str, Any]], DeepInfraCredential | None]:
+) -> tuple[
+    dict[str, dict[str, Any]],
+    DeepInfraCredential | LocalEndpointCredential | None,
+]:
     if layout.provider_locks.exists():
         if layout.provider_locks.is_symlink() or not layout.provider_locks.is_dir():
             raise RuntimeError(
@@ -567,12 +819,17 @@ def _initialize_or_verify_locks(
         layout.provider_locks.mkdir(parents=True)
     else:
         raise FileNotFoundError("existing run contract has no provider_locks directory")
-    credential: DeepInfraCredential | None = None
+    local = _uses_local_endpoints(resolved)
+    credential: DeepInfraCredential | LocalEndpointCredential | None = None
     locks: dict[str, dict[str, Any]] = {}
     for route in resolved.config.models:
         lock_path = layout.provider_locks / f"{route.alias}.json"
+        lock: Any
         if lock_path.exists():
-            lock = load_matching_deepinfra_lock(
+            load_lock = (
+                load_matching_local_lock if local else load_matching_deepinfra_lock
+            )
+            lock = load_lock(
                 profiles_path=resolved.provider_profiles,
                 profile_name=route.profile,
                 lock_path=lock_path,
@@ -582,15 +839,63 @@ def _initialize_or_verify_locks(
                 raise FileNotFoundError(
                     f"existing run contract is missing provider lock: {route.alias}"
                 )
-            credential = credential or acquire_deepinfra_credential()
-            lock = verify_and_write_deepinfra_lock(
-                profiles_path=resolved.provider_profiles,
-                profile_name=route.profile,
-                credential=credential,
-                lock_path=lock_path,
-            )
+            if local:
+                credential = credential or acquire_local_credential()
+                assert isinstance(credential, LocalEndpointCredential)
+                lock = verify_and_write_local_lock(
+                    profiles_path=resolved.provider_profiles,
+                    profile_name=route.profile,
+                    credential=credential,
+                    lock_path=lock_path,
+                )
+            else:
+                credential = credential or acquire_deepinfra_credential()
+                assert isinstance(credential, DeepInfraCredential)
+                lock = verify_and_write_deepinfra_lock(
+                    profiles_path=resolved.provider_profiles,
+                    profile_name=route.profile,
+                    credential=credential,
+                    lock_path=lock_path,
+                )
         locks[route.alias] = lock.model_dump(mode="json")
     return locks, credential
+
+
+def _load_supplied_targets(
+    resolved: ResolvedReviewerRunConfig,
+) -> dict[tuple[str, str, str, str | None, str], list[str]]:
+    """Reviewed target keys per unit, for the supplied-targets condition only."""
+
+    verify_reviewer_bundle(resolved.application_manifest.parent)
+    manifest = load_model(resolved.evaluation_manifest, EvaluationManifest)
+    return {
+        (
+            window.law.lower(),
+            window.from_date,
+            window.to_date,
+            unit.document_id,
+            unit.unit_id,
+        ): list(unit.expected_target_keys)
+        for window in manifest.windows
+        for unit in window.source_units
+    }
+
+
+def _uses_local_endpoints(resolved: ResolvedReviewerRunConfig) -> bool:
+    """Say whether the run's models are self-hosted; mixing routes is refused."""
+
+    kinds = {
+        is_local_profile(
+            profiles_path=resolved.provider_profiles,
+            profile_name=route.profile,
+        )
+        for route in resolved.config.models
+    }
+    if len(kinds) != 1:
+        raise RuntimeError(
+            "a run uses either hosted or self-hosted profiles, not both"
+        )
+    return kinds.pop()
 
 
 def _all_window_markers_exist(
@@ -615,6 +920,8 @@ def _run_score(
     resolved: ResolvedReviewerRunConfig,
     layout: RunLayout,
 ) -> dict[str, Any]:
+    from mv_law.repro.scoring import score_legacy_sealed_run
+
     _verify_current_application_contract(resolved=resolved, layout=layout)
     verify_reviewer_bundle(resolved.application_manifest.parent)
     return score_legacy_sealed_run(
@@ -632,6 +939,8 @@ def _run_lag(
     layout: RunLayout,
     standalone: bool = False,
 ) -> dict[str, Any]:
+    from mv_law.repro.lag import reproduce_lag
+
     if standalone:
         verify_reviewer_bundle(resolved.application_manifest.parent)
         return reproduce_lag(
@@ -656,7 +965,11 @@ def _verify_current_application_contract(
     resolved: ResolvedReviewerRunConfig,
     layout: RunLayout,
 ) -> tuple[RunSeal, RunContract]:
-    """Prove later phases still execute under the sealed application code."""
+    """Prove later phases still execute under the sealed application code.
+
+    The rebuilt contract covers the application closure only, so a change to
+    the scoring closure does not make a sealed run unscorable.
+    """
 
     seal = verify_application_seal(layout.application)
     contract = load_run_contract(layout.application / "run_contract.json")
@@ -677,11 +990,12 @@ def _verify_current_application_contract(
         scoring_protocol=resolved.config.scoring_protocol,
         jobs=resolved.config.jobs,
         plan_path_concurrency=resolved.config.plan_path_concurrency,
+        information_condition=resolved.config.information_condition,
     )
     if current != contract:
         raise RuntimeError(
-            "current code, dependencies, config, or inputs differ from the "
-            "sealed application run contract"
+            "current application code, dependencies, config, or inputs differ "
+            "from the sealed application run contract"
         )
     if seal.run_contract_sha256 != contract.contract_sha256:
         raise RuntimeError("application seal belongs to a different run contract")
@@ -691,6 +1005,9 @@ def _verify_current_application_contract(
 
 
 def inspect_run_status(layout: RunLayout) -> dict[str, Any]:
+    from mv_law.repro.lag import verify_lag_result
+    from mv_law.repro.scoring import verify_legacy_score
+
     assignments: WindowAssignmentManifest | None = None
     assignment_state = "not_started"
     if layout.assignment.exists() or layout.assignment.is_symlink():

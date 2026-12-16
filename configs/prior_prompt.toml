@@ -1,0 +1,24 @@
+# Direct editing with the published application prompts of the closest related work (NLLP 2025, Appendix B; see
+# docs/prior_prompt.md): one request per amendment
+# unit and named section that shows the section's LotI XML; free-text replies; temperature 0.1
+# (mv_law/baselines/prior_prompt.py, docs/prior_prompt.md). Units, sections, model, seed, server and scorer as in
+# direct_editing.toml; every operation is its own transaction. Output cap: the largest that the context window allows
+# (profile in prior_prompt_endpoint.yaml). No reported result uses this file.
+schema_version = "mv_law_reviewer_config_v1"
+jobs = 8
+plan_path_concurrency = 2
+response_protocol = "bounded_structured_16k_v1"
+scoring_protocol = "legacy_v6_batch_attribution"
+executor = "prior_prompt"
+dependency_planner = false
+
+[paths]
+application_manifest = "../data/application.json"
+evaluation_manifest = "../data/evaluation.json"
+lag_manifest = "../data/lag.json"
+provider_profiles = "prior_prompt_endpoint.yaml"
+
+[[models]]
+alias = "qwen36"
+profile = "prior_prompt_qwen36_fp8"
+weight = 1.0

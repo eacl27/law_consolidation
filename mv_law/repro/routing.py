@@ -145,6 +145,29 @@ def assign_windows(
     )
 
 
+class WindowSubset(BaseModel):
+    """Windows of the blind manifest that one run is restricted to."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal["mv_law_window_subset_v1"]
+    name: str = Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    description: str = ""
+    window_keys: tuple[str, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def require_unique_keys(self) -> WindowSubset:
+        if len(self.window_keys) != len(set(self.window_keys)):
+            raise ValueError("window subset keys must be unique")
+        return self
+
+
+def load_window_subset(path: Path) -> WindowSubset:
+    if path.is_symlink() or not path.is_file():
+        raise FileNotFoundError(path)
+    return WindowSubset.model_validate_json(path.read_text(encoding="utf-8"))
+
+
 def canonical_window_key(window: BlindApplicationWindow) -> str:
     return (
         f"{window.law.lower()}-{window.from_date}__{window.to_date}"
@@ -232,8 +255,10 @@ __all__ = [
     "ModelRouteSpec",
     "WindowAssignment",
     "WindowAssignmentManifest",
+    "WindowSubset",
     "assign_windows",
     "canonical_window_key",
     "load_assignment_manifest",
+    "load_window_subset",
     "write_assignment_manifest",
 ]

@@ -34,6 +34,11 @@ async def plan_window_paths(
     planned_paths: dict[tuple[str | None, str], PlannedPath] = {}
     groups = group_source_units_by_amendment_law(window.source_units)
     path_semaphore = asyncio.Semaphore(max(1, plan_path_concurrency))
+    # Sharing is an explicit opt-in by the concrete class. A subclass can
+    # override plan() and start editing the document without knowing this flag.
+    shared_doc = None
+    if groups and vars(type(step1_planner)).get("reads_snapshot_only") is True:
+        shared_doc = base_doc.copy()
 
     async def plan_one_with_gate(
         *,
@@ -44,6 +49,7 @@ async def plan_window_paths(
             return await plan_one_path(
                 step1_planner=step1_planner,
                 base_doc=base_doc,
+                planning_doc=shared_doc,
                 output_dir=output_dir,
                 window=window,
                 path_index=path_index,
@@ -155,9 +161,11 @@ async def plan_one_path(
     window: ApplicationWindow,
     path_index: int,
     source_unit: ApplicationSourceUnit,
+    planning_doc: ConsolidatedLawDocument | None = None,
 ) -> PlannedPath:
     write_source_unit(output_dir=output_dir, window=window, source_unit=source_unit)
-    planning_doc = base_doc.copy()
+    if planning_doc is None:
+        planning_doc = base_doc.copy()
     target_context = build_target_context(doc=planning_doc, source_unit=source_unit)
     try:
         if step1_planner is None:

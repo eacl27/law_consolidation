@@ -119,3 +119,48 @@ def test_step1_hydration_rejects_invented_evidence_ref() -> None:
             document_id=None,
             unit_id="unit-1",
         )
+
+
+def test_step1_hydration_accepts_a_cited_empty_line_that_the_request_shows() -> None:
+    # Found in the main run of 13 Nov 2026: the request shows empty lines with a
+    # reference (``L28 ''``) and the model cites them with their neighbours.
+    source_text = "\n".join(
+        [
+            "|  |  | L27 'bb) berechtigte Belange des Vertragspartners'",
+            "|  |  | L28 ''",
+            "|  |  | L29 'Buchstabe a gilt nicht für Ansprüche.'",
+        ]
+    )
+    wire_plan = Step1WirePlan(
+        ops=[
+            Step1WireOp(
+                action=NormalizationAction.ADD,
+                affected_target_keys=["Paragraph:308/Nummer:9"],
+                evidence_line_refs=[27, 28, 29],
+            )
+        ]
+    )
+
+    plan = hydrate_step1_wire_plan(
+        wire_plan, source_text=source_text, document_id=None, unit_id="unit-1"
+    )
+
+    assert plan.ops[0].evidence_line_refs == [27, 29]
+    assert plan.ops[0].source_quote == (
+        "[L27] bb) berechtigte Belange des Vertragspartners "
+        "[L29] Buchstabe a gilt nicht für Ansprüche."
+    )
+    # A line the request does not show at all is still refused.
+    wire_plan_bad = Step1WirePlan(
+        ops=[
+            Step1WireOp(
+                action=NormalizationAction.ADD,
+                affected_target_keys=["Paragraph:308/Nummer:9"],
+                evidence_line_refs=[28, 30],
+            )
+        ]
+    )
+    with pytest.raises(LLMStructuredResponseError, match=r"not present in the request: \[30\]"):
+        hydrate_step1_wire_plan(
+            wire_plan_bad, source_text=source_text, document_id=None, unit_id="unit-1"
+        )

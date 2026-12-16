@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from mv_law.application.canonical.context import CanonicalContextSelector
+from mv_law.application.canonical.context import resolve_operation_targets
 from mv_law.application.canonical.index import CanonicalIndex
 from mv_law.application.canonical.transactions import (
     CanonicalDependency,
@@ -34,23 +34,27 @@ def plan_canonical_transactions(
     *,
     document,
     op_records: list[CanonicalOpRecord],
+    group_dependent: bool = True,
 ) -> list[CanonicalTransaction]:
-    selector = CanonicalContextSelector()
+    """Turn planned operations into ordered transactions.
+
+    With ``group_dependent=False`` (the planner ablation) no dependency between
+    operations is looked for: every operation becomes its own transaction and
+    the transactions keep the order of the operations.
+    """
+
     index = CanonicalIndex(document)
     rooted: list[_RootedOpRecord] = []
     for record in op_records:
-        selection = selector.select(
-            document=document,
-            op=record.op,
-            preferred_target_keys=record.preferred_target_keys,
-            index=index,
+        _, root_key = resolve_operation_targets(
+            index, record.op, preferred_target_keys=record.preferred_target_keys
         )
-        rooted.append(_rooted_op_record(document=document, index=index, record=record, root_key=selection.rewrite_root_key))
+        rooted.append(_rooted_op_record(index=index, record=record, root_key=root_key))
 
     union = _UnionFind(range(len(rooted)))
     dependencies_by_index: dict[int, list[CanonicalDependency]] = {index: [] for index in range(len(rooted))}
     order_edges: list[tuple[int, int, str]] = []
-    for left_index, left in enumerate(rooted):
+    for left_index, left in enumerate(rooted if group_dependent else []):
         for right_index in range(left_index + 1, len(rooted)):
             right = rooted[right_index]
             ordering = _ordering_dependency(left, right)
@@ -82,7 +86,7 @@ def plan_canonical_transactions(
 
     component_members = _ordered_components(union=union, order_edges=order_edges)
     transactions: list[CanonicalTransaction] = []
-    for index, members in enumerate(component_members, start=1):
+    for transaction_number, members in enumerate(component_members, start=1):
         items = [rooted[member] for member in members]
         ops = tuple(item.record.op for item in items)
         source_keys: list[tuple[str | None, str]] = []
@@ -93,7 +97,7 @@ def plan_canonical_transactions(
             for key in item.record.preferred_target_keys:
                 if key not in preferred_keys:
                     preferred_keys.append(key)
-        transaction_kind, rewrite_root_key, write_set = _component_transaction(document=document, items=items)
+        transaction_kind, rewrite_root_key, write_set = _component_transaction(index=index, items=items)
         dependencies = _dedupe_dependencies(
             dependency
             for member in members
@@ -101,7 +105,7 @@ def plan_canonical_transactions(
         )
         transactions.append(
             CanonicalTransaction(
-                transaction_id=f"tx-{index}",
+                transaction_id=f"tx-{transaction_number}",
                 ops=ops,
                 source_keys=tuple(source_keys),
                 preferred_target_keys=preferred_keys,
@@ -118,7 +122,6 @@ def plan_canonical_transactions(
 
 def _rooted_op_record(
     *,
-    document,
     index: CanonicalIndex,
     record: CanonicalOpRecord,
     root_key: str | None,
@@ -140,7 +143,6 @@ def _rooted_op_record(
             root_key = resolved.canonical_key
     transaction_kind = _transaction_kind_for_op(op=op, root_key=root_key, virtual_satz_lift=virtual_satz_lift)
     minimal_write_set = _minimal_write_set(
-        document=document,
         index=index,
         op=op,
         preferred_target_keys=record.preferred_target_keys,
@@ -194,7 +196,6 @@ def _transaction_kind_for_op(
 
 def _minimal_write_set(
     *,
-    document,
     index: CanonicalIndex,
     op: CleanStep1Op,
     preferred_target_keys: list[str],
@@ -286,7 +287,7 @@ def _destructive_touches(op: CleanStep1Op, keys: frozenset[str]) -> bool:
 
 def _component_transaction(
     *,
-    document,
+    index: CanonicalIndex,
     items: list[_RootedOpRecord],
 ) -> tuple[CanonicalTransactionKind, str | None, CanonicalWriteSet]:
     if len(items) == 1:
@@ -314,7 +315,7 @@ def _component_transaction(
     virtual_satz_replace = _virtual_satz_replace_transaction(items=items)
     if virtual_satz_replace is not None:
         return virtual_satz_replace
-    safe_child_list = _safe_edit_children_transaction(document=document, items=items)
+    safe_child_list = _safe_edit_children_transaction(index=index, items=items)
     if safe_child_list is not None:
         return safe_child_list
     root_preserving_recast = _root_preserving_recast_transaction(items=items)
@@ -329,10 +330,10 @@ def _component_transaction(
 
 def _safe_edit_children_transaction(
     *,
-    document,
+    index: CanonicalIndex,
     items: list[_RootedOpRecord],
 ) -> tuple[CanonicalTransactionKind, str | None, CanonicalWriteSet] | None:
-    child_specs = [_direct_child_edit_spec(document=document, item=item) for item in items]
+    child_specs = [_direct_child_edit_spec(index=index, item=item) for item in items]
     if any(spec is None for spec in child_specs):
         return None
     complete_specs = [spec for spec in child_specs if spec is not None]
@@ -340,7 +341,7 @@ def _safe_edit_children_transaction(
     if len(parent_keys) != 1:
         return None
     parent_key = next(iter(parent_keys))
-    if not parent_key or document.find(parent_key) is None:
+    if not parent_key or index.find(parent_key) is None:
         return None
     child_types = {spec.child_type for spec in complete_specs if spec.child_type}
     child_type = next(iter(child_types)) if len(child_types) == 1 else None
@@ -386,7 +387,7 @@ class _DirectChildEditSpec:
     child_type: str | None
 
 
-def _direct_child_edit_spec(*, document, item: _RootedOpRecord) -> _DirectChildEditSpec | None:
+def _direct_child_edit_spec(*, index: CanonicalIndex, item: _RootedOpRecord) -> _DirectChildEditSpec | None:
     if item.transaction_kind == CanonicalTransactionKind.MANUAL_REVIEW:
         return None
     if item.transaction_kind == CanonicalTransactionKind.CREATE_CHILD:
@@ -396,10 +397,10 @@ def _direct_child_edit_spec(*, document, item: _RootedOpRecord) -> _DirectChildE
         return _DirectChildEditSpec(parent_key=parent_key, child_type=item.minimal_write_set.child_type)
     if item.single_root_key is None:
         return None
-    node = document.find(item.single_root_key)
+    node = index.find(item.single_root_key)
     if node is None:
         return None
-    parent_key = document.parent_key(item.single_root_key)
+    parent_key = index.parent_key(item.single_root_key)
     if parent_key is None:
         return None
     return _DirectChildEditSpec(parent_key=parent_key, child_type=node.node_type)

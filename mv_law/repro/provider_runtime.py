@@ -325,6 +325,31 @@ def build_deepinfra_telemetry_finalizer(
         profiles_path=profiles_path,
         profile_name=profile_name,
     )
+    return build_telemetry_finalizer_for_profile(
+        profile=profile,
+        telemetry_path=telemetry_path,
+        journal_dir=journal_dir,
+        telemetry_session_id=telemetry_session_id,
+        routing_identity=routing_identity,
+        require_journal_outcomes=require_journal_outcomes,
+    )
+
+
+def build_telemetry_finalizer_for_profile(
+    *,
+    profile: LLMProviderProfile,
+    telemetry_path: Path | str,
+    journal_dir: Path | str,
+    telemetry_session_id: str,
+    routing_identity: str,
+    require_journal_outcomes: bool,
+) -> ProviderStructuredLLM:
+    """Provider-neutral body of the telemetry finalizer.
+
+    The profile only identifies the model; the returned runner rejects every
+    call, so a self-hosted profile may still carry its placeholder deployment.
+    """
+
     path = Path(telemetry_path)
     if path.is_symlink() or not path.is_file():
         raise DeepInfraRuntimeError(
@@ -509,6 +534,7 @@ __all__ = [
     "acquire_deepinfra_credential",
     "build_deepinfra_runner",
     "build_deepinfra_telemetry_finalizer",
+    "build_telemetry_finalizer_for_profile",
     "load_deepinfra_runtime_profile",
     "load_matching_deepinfra_lock",
     "run_paid_deepinfra_doctor",

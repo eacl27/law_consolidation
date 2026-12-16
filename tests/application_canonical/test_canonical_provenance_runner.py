@@ -27,6 +27,7 @@ from mv_law.application.canonical.payload import (
     CanonicalMaterializationResponse,
     CanonicalPayloadAction,
 )
+from mv_law.application.canonical.renderer import CanonicalPromptRenderer
 from mv_law.application.canonical.transactions import CanonicalTransaction, CanonicalTransactionKind, CanonicalWriteSet
 from mv_law.consolidated.artifacts import PreparedConsolidatedDiff, PreparedDiffTargetEvidence
 from mv_law.consolidated.elements import LawElement, LawElementDifference, LawStructureType
@@ -201,7 +202,11 @@ def _path(*segments: tuple[VisibleTargetSegmentType, str]) -> VisibleTargetPath:
     )
 
 
-def test_canonical_transaction_batches_keep_independent_sibling_edits_on_leaf_roots() -> None:
+def test_canonical_transaction_batches_keep_independent_sibling_edits_on_leaf_roots(monkeypatch) -> None:
+    def reject_unused_prompt(*args, **kwargs):
+        pytest.fail("transaction planning only needs the resolved rewrite root")
+
+    monkeypatch.setattr(CanonicalPromptRenderer, "render_document", reject_unused_prompt)
     document = CanonicalLawDocument(
         law="ao",
         nodes=[

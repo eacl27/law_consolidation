@@ -46,14 +46,10 @@ class CanonicalContextSelector:
     ) -> CanonicalContextSelection:
         preferred_target_keys = preferred_target_keys or []
         index = index or CanonicalIndex(document)
-        seed_result = _seed_keys(index, op, preferred_target_keys=preferred_target_keys)
-        seed_keys = _drop_ancestor_seed_keys(seed_result.seed_keys)
-        derived_rewrite_root_key = _rewrite_root_key(
-            index,
-            op=op,
-            preferred_target_keys=preferred_target_keys,
-            seed_keys=seed_keys,
+        seed_result, derived_rewrite_root_key = resolve_operation_targets(
+            index, op, preferred_target_keys=preferred_target_keys
         )
+        seed_keys = seed_result.seed_keys
         rewrite_root_key = derived_rewrite_root_key
         if rewrite_root_key_override:
             resolved_override = index.resolve_key(rewrite_root_key_override)
@@ -63,7 +59,7 @@ class CanonicalContextSelector:
             # stale override must not turn an Absatz edit into a whole-§ rewrite.
             if derived_rewrite_root_key is None or override_key == derived_rewrite_root_key:
                 rewrite_root_key = override_key
-        include_keys = _context_keys(document, seed_keys=seed_keys, deep=op.action == NormalizationAction.RECAST)
+        include_keys = _context_keys(index, seed_keys=seed_keys, deep=op.action == NormalizationAction.RECAST)
         if not include_keys:
             include_keys = set(seed_keys)
         pruned = _prune_document(document, include_keys)
@@ -86,12 +82,13 @@ class _SeedResult:
     lifted_targets: list[CanonicalTargetLift]
 
 
-def _seed_keys(
+def resolve_operation_targets(
     index: CanonicalIndex,
     op: CleanStep1Op,
     *,
     preferred_target_keys: list[str],
-) -> _SeedResult:
+) -> tuple[_SeedResult, str | None]:
+    """Resolve the targets and rewrite root without building a model prompt."""
     op_seeds: set[str] = set()
     preferred_seeds: set[str] = set()
     missing: set[str] = set()
@@ -127,7 +124,9 @@ def _seed_keys(
             for preferred in preferred_seeds
             if any(_keys_overlap(preferred, op_seed) for op_seed in op_seeds)
         }
-    return _SeedResult(op_seeds | preferred_seeds, missing, ambiguous, lifted)
+    seeds = _drop_ancestor_seed_keys(op_seeds | preferred_seeds)
+    root = _rewrite_root_key(index, op=op, preferred_target_keys=preferred_target_keys, seed_keys=seeds)
+    return _SeedResult(seeds, missing, ambiguous, lifted), root
 
 
 def _resolve_context_key(index: CanonicalIndex, source_key: str) -> _SeedResult:
@@ -389,14 +388,14 @@ def _narrower_comparable_key(left: str | None, right: str | None) -> str | None:
 
 
 def _context_keys(
-    document: CanonicalLawDocument,
+    index: CanonicalIndex,
     *,
     seed_keys: set[str],
     deep: bool,
 ) -> set[str]:
     include: set[str] = set()
     for key in seed_keys:
-        node = document.find(key)
+        node = index.find(key)
         if node is None:
             continue
         include.add(key)
@@ -449,8 +448,9 @@ def _prune_node(node: CanonicalNode, include_keys: set[str]) -> CanonicalNode | 
         for part in node.content
         if part.kind != CanonicalContentKind.CHILD or part.child_key in child_keys
     ]
+    # The renderer reads this view. Copying the original descendants here
+    # would immediately discard them in favor of the pruned children.
     return node.model_copy(
-        deep=True,
         update={
             "children": children,
             "content": content,

@@ -11,7 +11,11 @@ from mv_law.application.canonical import (
     load_canonical_application_scope_config,
 )
 from mv_law.application.canonical.index import CanonicalIndex
-from mv_law.application.canonical.materializer import CanonicalMaterializationOutcome
+from mv_law.application.canonical.materializer import (
+    GIVEN_TARGETS_CODE,
+    CanonicalMaterializationOutcome,
+    given_targets_message,
+)
 from mv_law.application.canonical.models import CanonicalContentKind, CanonicalNode, child_part
 from mv_law.application.canonical.mutator import CanonicalMutationResult
 from mv_law.application.canonical.planner import plan_canonical_transactions
@@ -36,6 +40,7 @@ from mv_law.matcher_graph.application_provenance.diffs import (
     prepared_diff_to_change_map,
 )
 from mv_law.matcher_graph.application_provenance.metrics import (
+    DIRECT_CHANGE_KINDS,
     canonical_vs_consolidated_metric_key,
     direct_metric_keys,
 )
@@ -48,7 +53,6 @@ from mv_law.matcher_graph.application_provenance.plan_merge import merge_clean_p
 from mv_law.matcher_graph.application_provenance.runtime import PlannedWindow, WindowRunOutcome
 from mv_law.matcher_graph.application_provenance.source_units import (
     group_source_units_by_amendment_law,
-    source_execution_group_keys,
     source_unit_key,
 )
 from mv_law.matcher_graph.application_provenance.trace_io import append_trace
@@ -63,6 +67,9 @@ async def apply_application_window_canonical_tx(
     show_progress: bool,
     materializer: Any | None,
     progress_sink: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+    dependency_planner: bool = True,
+    given_targets_check: str = "off",
+    record_transaction_changes: bool = False,
 ) -> WindowRunOutcome:
     _ = show_progress
     if materializer is None:
@@ -91,7 +98,6 @@ async def apply_application_window_canonical_tx(
         },
     )
     for group_index, (group_key, group_items) in enumerate(groups, start=1):
-        _ = source_execution_group_keys(window_key=window.window_key, group_items=group_items)
         merged = merge_clean_plan(planned_window=planned_window, group_items=group_items, path_traces=path_traces)
         if not merged.plan.ops:
             await _emit(progress_sink, _group_event(window, group_index, group_key, "skipped_no_ops", 0, []))
@@ -118,7 +124,11 @@ async def apply_application_window_canonical_tx(
         if not op_records:
             await _emit(progress_sink, _group_event(window, group_index, group_key, "skipped_scope_excluded", len(merged.plan.ops), []))
             continue
-        batches = _canonical_transaction_batches(document=work, op_records=op_records)
+        batches = _canonical_transaction_batches(
+            document=work,
+            op_records=op_records,
+            dependency_planner=dependency_planner,
+        )
         outcomes = []
         for batch_index, batch in enumerate(batches, start=1):
             batch_outcome_offset = len(outcomes)
@@ -178,13 +188,31 @@ async def apply_application_window_canonical_tx(
                 for source_key in batch.source_keys
                 if source_key in source_units_by_key
             ]
-            batch_snapshot = work.copy_deep()
+            batch_snapshot = work
+            # The tree before the transaction, kept only for the given-targets
+            # check and the change diagnostic (both off by default).
+            before_transaction = (
+                work.copy_deep()
+                if given_targets_check != "off" or record_transaction_changes
+                else None
+            )
+            # False while an error that is no model outcome propagates.
+            batch_finished = False
+            # With enforcement every rewrite of the transaction is checked
+            # before it is accepted, so that the model can correct it.
+            rewrite_check = (
+                {"outside_given_targets": _given_targets_guard(source_units)}
+                if given_targets_check == "enforce"
+                else {}
+            )
             try:
                 if batch.kind == CanonicalTransactionKind.REMOVE_NODE and len(batch.ops) == 1:
                     outcomes.append(_remove_node_outcome(document=work, batch=batch, batch_index=batch_index))
+                    batch_finished = True
                     continue
                 if batch.kind == CanonicalTransactionKind.MANUAL_REVIEW:
                     outcomes.extend(_manual_review_outcomes(batch=batch, batch_index=batch_index))
+                    batch_finished = True
                     continue
                 if batch.kind == CanonicalTransactionKind.EDIT_CHILDREN:
                     outcomes.extend(
@@ -197,9 +225,14 @@ async def apply_application_window_canonical_tx(
                             request_scope=(
                                 f"group-{group_index}:batch-{batch_index}"
                             ),
+                            materialize_extra=rewrite_check,
                         )
                     )
+                    batch_finished = True
                     continue
+                # Child-list edits use their own transactional shadow. Only an
+                # external materializer can partly edit this tree before raising.
+                batch_snapshot = work.copy_deep()
                 batch_outcome = await materializer.materialize(
                     document=work,
                     op=_batch_op(batch),
@@ -209,15 +242,72 @@ async def apply_application_window_canonical_tx(
                     task_hint_override=_batch_task_hint(batch=batch),
                     transaction_kind=batch.kind,
                     request_scope=f"group-{group_index}:batch-{batch_index}",
+                    **rewrite_check,
                 )
                 outcomes.extend(_expand_batch_outcome(batch, batch_index=batch_index, outcome=batch_outcome))
+                batch_finished = True
             except LLMStructuredResponseError as exc:
                 # A final schema-invalid response is an observed model outcome.
                 # All transport, context, configuration, OOM, and internal
                 # failures propagate so the enclosing window remains unsealed.
                 work = batch_snapshot
                 outcomes.extend(_exception_outcomes(batch=batch, batch_index=batch_index, exc=exc))
+                batch_finished = True
             finally:
+                if batch_finished and given_targets_check != "off":
+                    outside = _nodes_changed_outside_given_targets(
+                        before=before_transaction,
+                        after=work,
+                        source_units=source_units,
+                    )
+                    if outside:
+                        enforce = given_targets_check == "enforce"
+                        append_trace(
+                            trace_file_path,
+                            {
+                                "event": "given_targets_check",
+                                "law": window.law,
+                                "window_key": window.window_key,
+                                "group_index": group_index,
+                                "batch_index": batch_index,
+                                "action": "rolled_back" if enforce else "recorded",
+                                "units": [
+                                    {"document_id": unit.document_id, "unit_id": unit.unit_id}
+                                    for unit in source_units
+                                ],
+                                "op_ids": [op.op_id for op in batch.ops],
+                                "outside_keys": outside,
+                            },
+                        )
+                        if enforce:
+                            work = before_transaction
+                            del outcomes[batch_outcome_offset:]
+                            outcomes.extend(
+                                _outside_given_targets_outcomes(
+                                    batch=batch,
+                                    batch_index=batch_index,
+                                    outside=outside,
+                                )
+                            )
+                if batch_finished and record_transaction_changes:
+                    append_trace(
+                        trace_file_path,
+                        {
+                            "event": "transaction_changes",
+                            "law": window.law,
+                            "window_key": window.window_key,
+                            "group_index": group_index,
+                            "batch_index": batch_index,
+                            "units": [
+                                {"document_id": unit.document_id, "unit_id": unit.unit_id}
+                                for unit in source_units
+                            ],
+                            "op_ids": [op.op_id for op in batch.ops],
+                            "changed_keys": sorted(
+                                _directly_changed_nodes(before_transaction, work)
+                            ),
+                        },
+                    )
                 batch_results = [
                     outcome.result
                     for outcome in outcomes[batch_outcome_offset:]
@@ -595,8 +685,13 @@ def _canonical_transaction_batches(
     *,
     document,
     op_records: list[_CanonicalOpRecord],
+    dependency_planner: bool = True,
 ) -> list[CanonicalTransaction]:
-    return plan_canonical_transactions(document=document, op_records=op_records)
+    return plan_canonical_transactions(
+        document=document,
+        op_records=op_records,
+        group_dependent=dependency_planner,
+    )
 
 
 def _filter_canonical_scope_op_records(
@@ -626,6 +721,7 @@ async def _execute_edit_children(
     batch_index: int,
     source_units: list[ApplicationSourceUnit],
     request_scope: str | None = None,
+    materialize_extra: dict[str, Any] | None = None,
 ) -> list[CanonicalMaterializationOutcome]:
     """Execute child-list subtasks on a shadow and commit them atomically."""
 
@@ -637,6 +733,7 @@ async def _execute_edit_children(
         batch_index=batch_index,
         source_units=source_units,
         request_scope=request_scope,
+        materialize_extra=materialize_extra,
     )
     successful_statuses = {
         "applied_verified",
@@ -667,6 +764,7 @@ async def _execute_edit_children_in_place(
     batch_index: int,
     source_units: list[ApplicationSourceUnit],
     request_scope: str | None = None,
+    materialize_extra: dict[str, Any] | None = None,
 ) -> list[CanonicalMaterializationOutcome]:
     outcomes: list[CanonicalMaterializationOutcome] = []
     before_order = _child_order(document, batch.write_set.root_key)
@@ -780,6 +878,7 @@ async def _execute_edit_children_in_place(
                 if request_scope is None
                 else f"{request_scope}:materialization-{materialization_index}"
             ),
+            **(materialize_extra or {}),
         )
         outcomes.append(_with_planner_debug(outcome, batch=child_tx, batch_index=batch_index))
         if outcomes[-1].result.status not in {
@@ -1937,6 +2036,108 @@ def _manual_review_outcomes(*, batch: CanonicalTransaction, batch_index: int) ->
             decision="needs_review",
             reason=error["message"],
             debug={"review_error": error},
+        )
+        outcomes.append(_with_planner_debug(outcome, batch=batch, batch_index=batch_index))
+    return outcomes
+
+
+def _given_targets_guard(source_units: list[ApplicationSourceUnit]):
+    """The check of one transaction, in the form the rewrite step calls it."""
+
+    def outside(before, after) -> list[str]:
+        return _nodes_changed_outside_given_targets(
+            before=before,
+            after=after,
+            source_units=source_units,
+        )
+
+    return outside
+
+
+def _nodes_changed_outside_given_targets(
+    *,
+    before,
+    after,
+    source_units: list[ApplicationSourceUnit],
+) -> list[str]:
+    """Nodes a transaction changed that are no reviewed target of its units.
+
+    Supplied-targets condition only. A node counts as changed like in the
+    scorer's target set: it was added, removed or changed in its own text.
+    Keys are compared under the scorer's metric key.
+    """
+
+    allowed = {
+        canonical_vs_consolidated_metric_key(key)
+        for unit in source_units
+        for key in unit.expected_target_keys
+    }
+    return sorted(_directly_changed_nodes(before, after) - allowed)
+
+
+def _directly_changed_nodes(before, after) -> set[str]:
+    """Metric keys of the nodes that one state changes against another.
+
+    Added and removed nodes, and nodes whose type, label, title or own text
+    differ. A node whose title or own text differs in whitespace only does not
+    count: the scorer compares texts after whitespace normalization.
+    """
+
+    changed: set[str] = set()
+    for key, change in before.difference(after).items():
+        if change not in DIRECT_CHANGE_KINDS:
+            continue
+        if change == LawElementDifference.MODIFIED_DIRECTLY and _only_whitespace_differs(
+            before.find(key), after.find(key)
+        ):
+            continue
+        changed.add(canonical_vs_consolidated_metric_key(key))
+    return changed
+
+
+def _only_whitespace_differs(left, right) -> bool:
+    if left is None or right is None:
+        return False
+    return (
+        left.node_type == right.node_type
+        and left.segment == right.segment
+        and _squashed(left.title) == _squashed(right.title)
+        and _squashed(left.direct_text()) == _squashed(right.direct_text())
+    )
+
+
+def _squashed(text: str | None) -> str:
+    return " ".join((text or "").split())
+
+
+def _outside_given_targets_outcomes(
+    *,
+    batch: CanonicalTransaction,
+    batch_index: int,
+    outside: list[str],
+) -> list[CanonicalMaterializationOutcome]:
+    """Outcomes of a transaction rolled back by the given-targets check."""
+
+    error = {
+        "code": GIVEN_TARGETS_CODE,
+        "message": given_targets_message(outside),
+        "outside_keys": list(outside),
+    }
+    outcomes: list[CanonicalMaterializationOutcome] = []
+    for op in batch.ops:
+        outcome = CanonicalMaterializationOutcome(
+            op_id=op.op_id,
+            result=CanonicalMutationResult(
+                op_id=op.op_id,
+                status="needs_review",
+                transaction_type=f"canonical_{batch.kind.value}",
+                target_key=batch.rewrite_root_key,
+                errors=[error],
+            ),
+            selected_keys=(batch.rewrite_root_key,) if batch.rewrite_root_key else (),
+            decision="needs_review",
+            reason=error["message"],
+            debug={"given_targets_error": error, "rolled_back": True},
         )
         outcomes.append(_with_planner_debug(outcome, batch=batch, batch_index=batch_index))
     return outcomes

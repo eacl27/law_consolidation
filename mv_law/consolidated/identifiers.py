@@ -64,19 +64,6 @@ class ParagraphIdentifier(BaseModel):
                 return cls(raw=raw, start=match.group(1), end=match.group(2))
         return cls(raw=raw, start=cls._parse_single(raw), end=None)
 
-    @staticmethod
-    def _compare_paragraphs(a: str, b: str) -> int:
-        """Compare paragraph ids such as 899, 915, 915a, 915h."""
-        a_num, a_suffix = _split_paragraph_token(a)
-        b_num, b_suffix = _split_paragraph_token(b)
-        if a_num != b_num:
-            return -1 if a_num < b_num else 1
-        a_rank = _paragraph_suffix_rank(a_suffix)
-        b_rank = _paragraph_suffix_rank(b_suffix)
-        if a_rank == b_rank:
-            return 0
-        return -1 if a_rank < b_rank else 1
-
 
 _PARAGRAPH_TOKEN_RE = re.compile(r"^(\d+)([a-zA-Z]*)$")
 
@@ -160,26 +147,6 @@ def paragraph_range_tokens(start: str, end: str, *, max_tokens: int = 500) -> li
         if len(tokens) > max_tokens:
             return None
     return tokens
-
-
-def _split_paragraph_token(token: str) -> tuple[int, str]:
-    raw = (token or "").strip()
-    parsed = parse_paragraph_token(raw)
-    if parsed is None:
-        return (0, raw.lower())
-    return parsed
-
-
-def _paragraph_suffix_rank(suffix: str) -> int:
-    s = (suffix or "").strip().lower()
-    if not s:
-        return 0
-    rank = 0
-    for ch in s:
-        if not ("a" <= ch <= "z"):
-            continue
-        rank = rank * 26 + (ord(ch) - ord("a") + 1)
-    return rank
 
 
 def paragraph_identifier_segment(identifier: ParagraphIdentifier) -> str:

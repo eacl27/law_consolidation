@@ -33,14 +33,20 @@ _GRAPH_LINE_REF_RE = re.compile(
 
 
 class ApplicationStep1Planner:
+    reads_snapshot_only = True
+
     def __init__(
         self,
         *,
         runner: StructuredLLM,
         request_namespace: str | None = None,
+        oracle_targets: bool = False,
     ):
         self.runner = runner
         self.request_namespace = request_namespace
+        # Only the labelled supplied-targets condition sets this; the blind
+        # prompt is the same text as before the switch existed.
+        self.oracle_targets = oracle_targets
         self.prompts = JinjaPromptBuilder(
             prompts_dir=Path(__file__).resolve().parents[1] / "prompts",
         )
@@ -66,6 +72,7 @@ class ApplicationStep1Planner:
         system_prompt = self.prompts.render(
             "Step1_Plan.j2",
             allowed_types=[item.value for item in VisibleTargetSegmentType],
+            oracle_targets=self.oracle_targets,
         )
         human_prompt = self.prompts.render("HumanPayload.j2", payload=payload)
         wire_plan = await self.runner.run_structured_messages(
@@ -110,15 +117,19 @@ def hydrate_step1_wire_plan(
             f"({_MAX_WIRE_PLAN_CHARS} characters)."
         )
     evidence_by_ref = _source_evidence_by_line_ref(source_text)
+    shown_refs = _source_line_refs(source_text)
     ops: list[CleanStep1Op] = []
     for index, wire_op in enumerate(plan.ops, start=1):
         evidence_refs = list(dict.fromkeys(wire_op.evidence_line_refs))
-        missing_refs = [ref for ref in evidence_refs if ref not in evidence_by_ref]
+        missing_refs = [ref for ref in evidence_refs if ref not in shown_refs]
         if missing_refs:
             raise LLMStructuredResponseError(
                 "Step1 referenced source evidence lines that are not present in the "
                 f"request: {missing_refs}."
             )
+        # The request shows empty lines with a reference too (``L28 ''``); citing
+        # one is not an error, but such a line carries no evidence text.
+        evidence_refs = [ref for ref in evidence_refs if ref in evidence_by_ref]
         insert_anchor = None
         if wire_op.insert_anchor is not None:
             insert_anchor = InsertAnchor(
@@ -186,6 +197,17 @@ def _visible_path_from_wire_key(key: str) -> VisibleTargetPath:
         ) from exc
 
 
+def _source_line_refs(source_text: str) -> set[int]:
+    """Every line reference the request shows, with or without text."""
+
+    refs: set[int] = set()
+    for line in source_text.splitlines():
+        match = _GRAPH_LINE_REF_RE.search(line)
+        if match is not None:
+            refs.add(int(match.group("ref")))
+    return refs
+
+
 def _source_evidence_by_line_ref(source_text: str) -> dict[int, str]:
     evidence: dict[int, str] = {}
     for line in source_text.splitlines():
@@ -236,31 +258,7 @@ def _hydrate_source_quote(
     return quote
 
 
-def enrich_native_step1_plan(
-    plan: CleanStep1Plan,
-    *,
-    document_id: str | None,
-    unit_id: str,
-) -> CleanStep1Plan:
-    ops: list[CleanStep1Op] = []
-    for index, op in enumerate(plan.ops, start=1):
-        op_id = f"{unit_id}:op-{index}"
-        ops.append(
-            op.model_copy(
-                update={
-                    "op_id": op_id,
-                    "source_order": op.source_order or index,
-                    "document_id": op.document_id if op.document_id is not None else document_id,
-                    "unit_id": op.unit_id or unit_id,
-                    "source_op_indices": op.source_op_indices or [index],
-                }
-            )
-        )
-    return plan.model_copy(update={"ops": ops})
-
-
 __all__ = [
     "ApplicationStep1Planner",
-    "enrich_native_step1_plan",
     "hydrate_step1_wire_plan",
 ]

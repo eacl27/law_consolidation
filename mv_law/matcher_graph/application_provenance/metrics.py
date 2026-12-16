@@ -51,75 +51,6 @@ class ParagraphTextComparisonDiagnostic(BaseModel):
     actual_after_text: str
 
 
-class ApplicationDiffMetrics(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    actual_direct_key_count: int = 0
-    predicted_direct_key_count: int = 0
-    direct_key_overlap_count: int = 0
-    direct_key_missing_count: int = 0
-    direct_key_extra_count: int = 0
-    toc_heading_reparenting_churn_key_count: int = 0
-    direct_key_missing_excluding_toc_churn_count: int = 0
-    direct_key_extra_excluding_toc_churn_count: int = 0
-    direct_key_recall_excluding_toc_churn: float | None = None
-    direct_key_precision_excluding_toc_churn: float | None = None
-    direct_key_f1_excluding_toc_churn: float | None = None
-    direct_key_recall: float | None = None
-    direct_key_precision: float | None = None
-    direct_key_f1: float | None = None
-    change_kind_compared_count: int = 0
-    change_kind_match_count: int = 0
-    change_kind_mismatch_count: int = 0
-    added_match_count: int = 0
-    removed_match_count: int = 0
-    modified_directly_match_count: int = 0
-    change_kind_accuracy: float | None = None
-    own_text_eligible_count: int = 0
-    own_text_compared_count: int = 0
-    own_text_exact_match_count: int = 0
-    own_text_exact_match_rate: float | None = None
-    own_text_normalized_exact_match_count: int = 0
-    own_text_normalized_exact_match_rate: float | None = None
-    own_text_token_edit_distance_mean: float | None = None
-    own_text_token_edit_distance_median: float | None = None
-    own_text_token_edit_distance_p90: int | None = None
-    own_text_token_edit_distance_bucket_counts: dict[str, int] = Field(default_factory=dict)
-    own_text_normalized_token_edit_distance_mean: float | None = None
-    own_text_normalized_token_edit_distance_median: float | None = None
-    own_text_normalized_token_edit_distance_p90: int | None = None
-    own_text_normalized_token_edit_distance_bucket_counts: dict[str, int] = Field(default_factory=dict)
-    own_text_token_f1_mean: float | None = None
-    own_text_token_f1_min: float | None = None
-    own_text_char_similarity_mean: float | None = None
-    own_text_char_similarity_min: float | None = None
-    own_text_low_similarity_count: int = 0
-    own_text_empty_mismatch_count: int = 0
-    own_text_low_similarity_examples: list[OwnTextComparisonDiagnostic] = Field(default_factory=list)
-    paragraph_text_eligible_count: int = 0
-    paragraph_text_compared_count: int = 0
-    paragraph_text_exact_match_count: int = 0
-    paragraph_text_exact_match_rate: float | None = None
-    paragraph_text_normalized_exact_match_count: int = 0
-    paragraph_text_normalized_exact_match_rate: float | None = None
-    paragraph_text_token_edit_distance_mean: float | None = None
-    paragraph_text_token_edit_distance_median: float | None = None
-    paragraph_text_token_edit_distance_p90: int | None = None
-    paragraph_text_token_edit_distance_bucket_counts: dict[str, int] = Field(default_factory=dict)
-    paragraph_text_normalized_token_edit_distance_mean: float | None = None
-    paragraph_text_normalized_token_edit_distance_median: float | None = None
-    paragraph_text_normalized_token_edit_distance_p90: int | None = None
-    paragraph_text_normalized_token_edit_distance_bucket_counts: dict[str, int] = Field(default_factory=dict)
-    paragraph_text_token_f1_mean: float | None = None
-    paragraph_text_token_f1_min: float | None = None
-    paragraph_text_char_similarity_mean: float | None = None
-    paragraph_text_char_similarity_min: float | None = None
-    paragraph_text_low_similarity_count: int = 0
-    paragraph_text_empty_mismatch_count: int = 0
-    paragraph_text_low_similarity_examples: list[ParagraphTextComparisonDiagnostic] = Field(default_factory=list)
-    key_normalization: str = "exact"
-
-
 class ApplicationScopedDiffMetrics(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -199,48 +130,6 @@ class ApplicationScopedDiffMetrics(BaseModel):
     paragraph_text_mixed_keys: list[str] = Field(default_factory=list)
 
 
-class ApplicationPathMetrics(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    path_key_predicted_count: int = 0
-    path_key_actual_overlap_count: int = 0
-    path_key_predicted_only_count: int = 0
-    path_direct_key_predicted_count: int = 0
-    path_direct_key_actual_overlap_count: int = 0
-    path_direct_key_predicted_only_count: int = 0
-    path_change_kind_compared_count: int = 0
-    path_change_kind_match_count: int = 0
-    path_change_kind_mismatch_count: int = 0
-    path_added_match_count: int = 0
-    path_removed_match_count: int = 0
-    path_modified_directly_match_count: int = 0
-    path_content_compared_count: int = 0
-    path_content_similarity_mean: float | None = None
-    path_content_similarity_min: float | None = None
-    path_content_match_count: int = 0
-    path_content_mismatch_count: int = 0
-    path_candidate_key_count: int = 0
-    path_candidate_overlap_count: int = 0
-
-
-def compute_window_application_metrics(
-    *,
-    predicted_diff: PreparedConsolidatedDiff,
-    actual_diff: PreparedConsolidatedDiff,
-    expected_target_keys: set[str] | None = None,
-    key_normalizer: KeyNormalizer | None = None,
-    key_normalization_name: str = "exact",
-) -> ApplicationDiffMetrics:
-    metrics = _compute_diff_metrics(
-        predicted_diff=predicted_diff,
-        actual_diff=actual_diff,
-        expected_target_keys=expected_target_keys,
-        key_normalizer=key_normalizer,
-        key_normalization_name=key_normalization_name,
-    )
-    return ApplicationDiffMetrics(**metrics.model_dump())
-
-
 def direct_metric_keys(
     diff: PreparedConsolidatedDiff,
     *,
@@ -259,38 +148,6 @@ def canonical_vs_consolidated_metric_key(key: str) -> str:
     """
 
     return "/".join(_canonical_vs_consolidated_metric_segment(segment) for segment in key.split("/"))
-
-
-def compute_path_application_metrics(
-    *,
-    path_diff: PreparedConsolidatedDiff,
-    actual_diff: PreparedConsolidatedDiff,
-    candidate_keys: set[str] | None = None,
-) -> ApplicationPathMetrics:
-    base = _compute_legacy_path_diff_metrics(predicted_diff=path_diff, actual_diff=actual_diff)
-    predicted_keys = set(path_diff.changed_target_keys)
-    candidate_keys = set(candidate_keys or set())
-    return ApplicationPathMetrics(
-        path_key_predicted_count=base.key_predicted_count,
-        path_key_actual_overlap_count=base.key_overlap_count,
-        path_key_predicted_only_count=base.key_predicted_only_count,
-        path_direct_key_predicted_count=base.direct_key_predicted_count,
-        path_direct_key_actual_overlap_count=base.direct_key_overlap_count,
-        path_direct_key_predicted_only_count=base.direct_key_predicted_count - base.direct_key_overlap_count,
-        path_change_kind_compared_count=base.change_kind_compared_count,
-        path_change_kind_match_count=base.change_kind_match_count,
-        path_change_kind_mismatch_count=base.change_kind_mismatch_count,
-        path_added_match_count=base.added_match_count,
-        path_removed_match_count=base.removed_match_count,
-        path_modified_directly_match_count=base.modified_directly_match_count,
-        path_content_compared_count=base.content_compared_count,
-        path_content_similarity_mean=base.content_similarity_mean,
-        path_content_similarity_min=base.content_similarity_min,
-        path_content_match_count=base.content_match_count,
-        path_content_mismatch_count=base.content_mismatch_count,
-        path_candidate_key_count=len(candidate_keys),
-        path_candidate_overlap_count=len(predicted_keys & candidate_keys),
-    )
 
 
 def compute_scoped_application_metrics(
@@ -505,162 +362,6 @@ def compute_scoped_application_metrics(
     )
 
 
-def _compute_diff_metrics(
-    *,
-    predicted_diff: PreparedConsolidatedDiff,
-    actual_diff: PreparedConsolidatedDiff,
-    expected_target_keys: set[str] | None,
-    key_normalizer: KeyNormalizer | None,
-    key_normalization_name: str,
-) -> ApplicationDiffMetrics:
-    _ = expected_target_keys
-    predicted_evidence_by_key = _direct_evidence_by_metric_key(predicted_diff, key_normalizer=key_normalizer)
-    actual_evidence_by_key = _direct_evidence_by_metric_key(actual_diff, key_normalizer=key_normalizer)
-    predicted_direct_keys = set(predicted_evidence_by_key)
-    actual_direct_keys = set(actual_evidence_by_key)
-    actual_toc_churn_keys = _toc_heading_reparenting_churn_keys(actual_evidence_by_key)
-    predicted_toc_churn_keys = _toc_heading_reparenting_churn_keys(predicted_evidence_by_key)
-    overlap_keys = predicted_direct_keys & actual_direct_keys
-    missing_keys = actual_direct_keys - predicted_direct_keys
-    extra_keys = predicted_direct_keys - actual_direct_keys
-    predicted_without_toc_churn = predicted_direct_keys - predicted_toc_churn_keys
-    actual_without_toc_churn = actual_direct_keys - actual_toc_churn_keys
-    overlap_without_toc_churn = predicted_without_toc_churn & actual_without_toc_churn
-    recall_without_toc_churn = _ratio(len(overlap_without_toc_churn), len(actual_without_toc_churn))
-    precision_without_toc_churn = _ratio(len(overlap_without_toc_churn), len(predicted_without_toc_churn))
-    recall = _ratio(len(overlap_keys), len(actual_direct_keys))
-    precision = _ratio(len(overlap_keys), len(predicted_direct_keys))
-
-    change_kind_compared = 0
-    change_kind_match = 0
-    kind_matches: Counter[LawElementDifference] = Counter()
-    own_text = _OwnTextAccumulator()
-    paragraph_text = _ParagraphTextAccumulator()
-    for key in sorted(overlap_keys):
-        predicted_evidence = predicted_evidence_by_key.get(key)
-        actual_evidence = actual_evidence_by_key.get(key)
-        if predicted_evidence is None or actual_evidence is None:
-            continue
-        change_kind_compared += 1
-        if predicted_evidence.change_kind == actual_evidence.change_kind:
-            change_kind_match += 1
-            kind_matches[predicted_evidence.change_kind] += 1
-        if predicted_evidence.change_kind == actual_evidence.change_kind:
-            own_text.add(key=key, predicted=predicted_evidence, actual=actual_evidence)
-
-    predicted_paragraph_evidence = _paragraph_evidence_by_metric_key(predicted_diff, key_normalizer=key_normalizer)
-    actual_paragraph_evidence = _paragraph_evidence_by_metric_key(actual_diff, key_normalizer=key_normalizer)
-    for paragraph_key in sorted(set(predicted_paragraph_evidence) & set(actual_paragraph_evidence)):
-        paragraph_text.add(
-            key=paragraph_key,
-            predicted=predicted_paragraph_evidence[paragraph_key],
-            actual=actual_paragraph_evidence[paragraph_key],
-        )
-
-    own_text_metrics = own_text.metrics()
-    paragraph_text_metrics = paragraph_text.metrics()
-    return ApplicationDiffMetrics(
-        actual_direct_key_count=len(actual_direct_keys),
-        predicted_direct_key_count=len(predicted_direct_keys),
-        direct_key_overlap_count=len(overlap_keys),
-        direct_key_missing_count=len(missing_keys),
-        direct_key_extra_count=len(extra_keys),
-        toc_heading_reparenting_churn_key_count=len(actual_toc_churn_keys | predicted_toc_churn_keys),
-        direct_key_missing_excluding_toc_churn_count=len(actual_without_toc_churn - predicted_without_toc_churn),
-        direct_key_extra_excluding_toc_churn_count=len(predicted_without_toc_churn - actual_without_toc_churn),
-        direct_key_recall_excluding_toc_churn=recall_without_toc_churn,
-        direct_key_precision_excluding_toc_churn=precision_without_toc_churn,
-        direct_key_f1_excluding_toc_churn=_f1(
-            precision=precision_without_toc_churn,
-            recall=recall_without_toc_churn,
-        ),
-        direct_key_recall=recall,
-        direct_key_precision=precision,
-        direct_key_f1=_f1(precision=precision, recall=recall),
-        change_kind_compared_count=change_kind_compared,
-        change_kind_match_count=change_kind_match,
-        change_kind_mismatch_count=change_kind_compared - change_kind_match,
-        added_match_count=kind_matches[LawElementDifference.ADDED],
-        removed_match_count=kind_matches[LawElementDifference.REMOVED],
-        modified_directly_match_count=kind_matches[LawElementDifference.MODIFIED_DIRECTLY],
-        change_kind_accuracy=_ratio(change_kind_match, change_kind_compared),
-        own_text_eligible_count=own_text_metrics.own_text_eligible_count,
-        own_text_compared_count=own_text_metrics.own_text_compared_count,
-        own_text_exact_match_count=own_text_metrics.own_text_exact_match_count,
-        own_text_exact_match_rate=own_text_metrics.own_text_exact_match_rate,
-        own_text_normalized_exact_match_count=own_text_metrics.own_text_normalized_exact_match_count,
-        own_text_normalized_exact_match_rate=own_text_metrics.own_text_normalized_exact_match_rate,
-        own_text_token_edit_distance_mean=own_text_metrics.own_text_token_edit_distance_mean,
-        own_text_token_edit_distance_median=own_text_metrics.own_text_token_edit_distance_median,
-        own_text_token_edit_distance_p90=own_text_metrics.own_text_token_edit_distance_p90,
-        own_text_token_edit_distance_bucket_counts=own_text_metrics.own_text_token_edit_distance_bucket_counts,
-        own_text_normalized_token_edit_distance_mean=own_text_metrics.own_text_normalized_token_edit_distance_mean,
-        own_text_normalized_token_edit_distance_median=own_text_metrics.own_text_normalized_token_edit_distance_median,
-        own_text_normalized_token_edit_distance_p90=own_text_metrics.own_text_normalized_token_edit_distance_p90,
-        own_text_normalized_token_edit_distance_bucket_counts=(
-            own_text_metrics.own_text_normalized_token_edit_distance_bucket_counts
-        ),
-        own_text_token_f1_mean=own_text_metrics.own_text_token_f1_mean,
-        own_text_token_f1_min=own_text_metrics.own_text_token_f1_min,
-        own_text_char_similarity_mean=own_text_metrics.own_text_char_similarity_mean,
-        own_text_char_similarity_min=own_text_metrics.own_text_char_similarity_min,
-        own_text_low_similarity_count=own_text_metrics.own_text_low_similarity_count,
-        own_text_empty_mismatch_count=own_text_metrics.own_text_empty_mismatch_count,
-        own_text_low_similarity_examples=own_text_metrics.own_text_low_similarity_examples,
-        paragraph_text_eligible_count=paragraph_text_metrics.paragraph_text_eligible_count,
-        paragraph_text_compared_count=paragraph_text_metrics.paragraph_text_compared_count,
-        paragraph_text_exact_match_count=paragraph_text_metrics.paragraph_text_exact_match_count,
-        paragraph_text_exact_match_rate=paragraph_text_metrics.paragraph_text_exact_match_rate,
-        paragraph_text_normalized_exact_match_count=paragraph_text_metrics.paragraph_text_normalized_exact_match_count,
-        paragraph_text_normalized_exact_match_rate=paragraph_text_metrics.paragraph_text_normalized_exact_match_rate,
-        paragraph_text_token_edit_distance_mean=paragraph_text_metrics.paragraph_text_token_edit_distance_mean,
-        paragraph_text_token_edit_distance_median=paragraph_text_metrics.paragraph_text_token_edit_distance_median,
-        paragraph_text_token_edit_distance_p90=paragraph_text_metrics.paragraph_text_token_edit_distance_p90,
-        paragraph_text_token_edit_distance_bucket_counts=paragraph_text_metrics.paragraph_text_token_edit_distance_bucket_counts,
-        paragraph_text_normalized_token_edit_distance_mean=(
-            paragraph_text_metrics.paragraph_text_normalized_token_edit_distance_mean
-        ),
-        paragraph_text_normalized_token_edit_distance_median=(
-            paragraph_text_metrics.paragraph_text_normalized_token_edit_distance_median
-        ),
-        paragraph_text_normalized_token_edit_distance_p90=(
-            paragraph_text_metrics.paragraph_text_normalized_token_edit_distance_p90
-        ),
-        paragraph_text_normalized_token_edit_distance_bucket_counts=(
-            paragraph_text_metrics.paragraph_text_normalized_token_edit_distance_bucket_counts
-        ),
-        paragraph_text_token_f1_mean=paragraph_text_metrics.paragraph_text_token_f1_mean,
-        paragraph_text_token_f1_min=paragraph_text_metrics.paragraph_text_token_f1_min,
-        paragraph_text_char_similarity_mean=paragraph_text_metrics.paragraph_text_char_similarity_mean,
-        paragraph_text_char_similarity_min=paragraph_text_metrics.paragraph_text_char_similarity_min,
-        paragraph_text_low_similarity_count=paragraph_text_metrics.paragraph_text_low_similarity_count,
-        paragraph_text_empty_mismatch_count=paragraph_text_metrics.paragraph_text_empty_mismatch_count,
-        paragraph_text_low_similarity_examples=paragraph_text_metrics.paragraph_text_low_similarity_examples,
-        key_normalization=key_normalization_name,
-    )
-
-
-class _LegacyPathDiffMetrics(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    key_predicted_count: int = 0
-    key_overlap_count: int = 0
-    key_predicted_only_count: int = 0
-    direct_key_predicted_count: int = 0
-    direct_key_overlap_count: int = 0
-    change_kind_compared_count: int = 0
-    change_kind_match_count: int = 0
-    change_kind_mismatch_count: int = 0
-    added_match_count: int = 0
-    removed_match_count: int = 0
-    modified_directly_match_count: int = 0
-    content_compared_count: int = 0
-    content_similarity_mean: float | None = None
-    content_similarity_min: float | None = None
-    content_match_count: int = 0
-    content_mismatch_count: int = 0
-
-
 class _OwnTextMetrics(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -711,58 +412,6 @@ class _ParagraphTextMetrics(BaseModel):
     paragraph_text_low_similarity_count: int = 0
     paragraph_text_empty_mismatch_count: int = 0
     paragraph_text_low_similarity_examples: list[ParagraphTextComparisonDiagnostic] = Field(default_factory=list)
-
-
-def _compute_legacy_path_diff_metrics(
-    *,
-    predicted_diff: PreparedConsolidatedDiff,
-    actual_diff: PreparedConsolidatedDiff,
-) -> _LegacyPathDiffMetrics:
-    predicted_keys = set(predicted_diff.changed_target_keys)
-    actual_keys = set(actual_diff.changed_target_keys)
-    overlap_keys = predicted_keys & actual_keys
-    predicted_direct_keys = _direct_keys(predicted_diff)
-    actual_direct_keys = _direct_keys(actual_diff)
-    direct_overlap_keys = predicted_direct_keys & actual_direct_keys
-
-    change_kind_compared = 0
-    change_kind_match = 0
-    kind_matches: Counter[LawElementDifference] = Counter()
-    similarities: list[float] = []
-    for key in sorted(overlap_keys):
-        predicted_evidence = predicted_diff.target_evidence.get(key)
-        actual_evidence = actual_diff.target_evidence.get(key)
-        if predicted_evidence is None or actual_evidence is None:
-            continue
-        change_kind_compared += 1
-        if predicted_evidence.change_kind == actual_evidence.change_kind:
-            change_kind_match += 1
-            kind_matches[predicted_evidence.change_kind] += 1
-        similarity = _content_similarity(
-            predicted=predicted_evidence,
-            actual=actual_evidence,
-        )
-        if similarity is not None:
-            similarities.append(similarity)
-
-    return _LegacyPathDiffMetrics(
-        key_predicted_count=len(predicted_keys),
-        key_overlap_count=len(overlap_keys),
-        key_predicted_only_count=len(predicted_keys - actual_keys),
-        direct_key_predicted_count=len(predicted_direct_keys),
-        direct_key_overlap_count=len(direct_overlap_keys),
-        change_kind_compared_count=change_kind_compared,
-        change_kind_match_count=change_kind_match,
-        change_kind_mismatch_count=change_kind_compared - change_kind_match,
-        added_match_count=kind_matches[LawElementDifference.ADDED],
-        removed_match_count=kind_matches[LawElementDifference.REMOVED],
-        modified_directly_match_count=kind_matches[LawElementDifference.MODIFIED_DIRECTLY],
-        content_compared_count=len(similarities),
-        content_similarity_mean=None if not similarities else round(mean(similarities), 3),
-        content_similarity_min=None if not similarities else round(min(similarities), 3),
-        content_match_count=sum(1 for value in similarities if value >= CONTENT_THRESHOLD),
-        content_mismatch_count=sum(1 for value in similarities if value < CONTENT_THRESHOLD),
-    )
 
 
 def _direct_keys(diff: PreparedConsolidatedDiff) -> set[str]:
@@ -822,46 +471,6 @@ def _paragraph_relative_key(key: str) -> str | None:
     return None
 
 
-def _toc_heading_reparenting_churn_keys(
-    evidence_by_key: dict[str, PreparedDiffTargetEvidence],
-) -> set[str]:
-    entry_keys_by_leaf: dict[str, list[str]] = {}
-    for key, evidence in evidence_by_key.items():
-        if evidence.change_kind not in {LawElementDifference.ADDED, LawElementDifference.REMOVED}:
-            continue
-        if "/TOCEntry:" not in key:
-            continue
-        entry_keys_by_leaf.setdefault(key.rsplit("/", 1)[-1], []).append(key)
-
-    churn_keys: set[str] = set()
-    for keys in entry_keys_by_leaf.values():
-        kinds = {evidence_by_key[key].change_kind for key in keys}
-        parents = {key.rsplit("/", 1)[0] for key in keys}
-        if LawElementDifference.ADDED not in kinds or LawElementDifference.REMOVED not in kinds or len(parents) < 2:
-            continue
-        churn_keys.update(keys)
-        for key in keys:
-            churn_keys.update(_toc_heading_ancestor_keys(key, evidence_by_key=evidence_by_key))
-    return churn_keys
-
-
-def _toc_heading_ancestor_keys(
-    key: str,
-    *,
-    evidence_by_key: dict[str, PreparedDiffTargetEvidence],
-) -> set[str]:
-    out: set[str] = set()
-    parts = key.split("/")[:-1]
-    for length in range(1, len(parts) + 1):
-        candidate = "/".join(parts[:length])
-        if "/TOCHeading:" not in candidate and not candidate.startswith("TOCHeading:"):
-            continue
-        evidence = evidence_by_key.get(candidate)
-        if evidence is not None and evidence.change_kind in {LawElementDifference.ADDED, LawElementDifference.REMOVED}:
-            out.add(candidate)
-    return out
-
-
 def _identity_key(key: str) -> str:
     return key
 
@@ -885,22 +494,6 @@ def _split_occurrence(identifier: str) -> tuple[str, str]:
     if sep and suffix.isdigit():
         return head, f"#{suffix}"
     return identifier, ""
-
-
-def _content_similarity(
-    *,
-    predicted: PreparedDiffTargetEvidence,
-    actual: PreparedDiffTargetEvidence,
-) -> float | None:
-    if actual.change_kind in {LawElementDifference.ADDED, LawElementDifference.MODIFIED_DIRECTLY}:
-        predicted_text = predicted.after_own_text if "after_own_text" in predicted.model_fields_set else predicted.after_text
-        actual_text = actual.after_own_text if "after_own_text" in actual.model_fields_set else actual.after_text
-    elif actual.change_kind == LawElementDifference.REMOVED:
-        predicted_text = predicted.before_own_text if "before_own_text" in predicted.model_fields_set else predicted.before_text
-        actual_text = actual.before_own_text if "before_own_text" in actual.model_fields_set else actual.before_text
-    else:
-        return None
-    return _token_f1(predicted_text or "", actual_text or "")
 
 
 class _OwnTextAccumulator:
@@ -1224,16 +817,12 @@ def _f1(*, precision: float | None, recall: float | None) -> float | None:
 
 
 __all__ = [
-    "ApplicationDiffMetrics",
-    "ApplicationPathMetrics",
     "ApplicationScopedDiffMetrics",
     "CONTENT_THRESHOLD",
     "OWN_TEXT_LOW_SIMILARITY_THRESHOLD",
     "OwnTextComparisonDiagnostic",
     "ParagraphTextComparisonDiagnostic",
     "canonical_vs_consolidated_metric_key",
-    "compute_path_application_metrics",
     "compute_scoped_application_metrics",
-    "compute_window_application_metrics",
     "direct_metric_keys",
 ]

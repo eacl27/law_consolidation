@@ -1,0 +1,20 @@
+# Rule-based baseline: the staged pipeline with the model replaced by rules
+# (mv_law/baselines/rule_applier.py). No provider and no credential are used;
+# the profile name below is a label and is not looked up.
+schema_version = "mv_law_reviewer_config_v1"
+jobs = 8
+plan_path_concurrency = 2
+response_protocol = "bounded_structured_16k_v1"
+scoring_protocol = "legacy_v6_batch_attribution"
+executor = "rule_applier"
+
+[paths]
+application_manifest = "../data/application.json"
+evaluation_manifest = "../data/evaluation.json"
+lag_manifest = "../data/lag.json"
+provider_profiles = "deepinfra.yaml"
+
+[[models]]
+alias = "rules"
+profile = "rule_applier_v1"
+weight = 1.0

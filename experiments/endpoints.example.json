@@ -1,0 +1,17 @@
+{
+  "schema_version": "mv_law_local_endpoints_v1",
+  "endpoints": [
+    {
+      "name": "server-1",
+      "api_base": "http://127.0.0.1:8001/v1",
+      "max_parallel_requests": 8,
+      "runtime_condition": "vllm019_fp8"
+    },
+    {
+      "name": "server-2",
+      "api_base": "http://127.0.0.1:8002/v1",
+      "max_parallel_requests": 8,
+      "runtime_condition": "vllm019_fp8"
+    }
+  ]
+}

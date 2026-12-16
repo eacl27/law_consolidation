@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from collections.abc import Callable
 from typing import Literal, Protocol
 
 from lxml import etree
@@ -13,6 +14,7 @@ from mv_law.application.canonical.mutator import CanonicalMutationResult
 from mv_law.application.canonical.payload import (
     CanonicalMaterializationResponse,
     CanonicalPayloadApplyResult,
+    CanonicalPayloadValidationIssue,
     CanonicalPayloadApplier,
     CanonicalRewriteSafetyPolicy,
     CanonicalXmlInsertApplier,
@@ -26,7 +28,7 @@ from mv_law.application.canonical.tasks import (
     derive_canonical_llm_task,
 )
 from mv_law.application.canonical.transactions import CanonicalTransactionKind
-from mv_law.application.contracts import CleanStep1Op, NormalizationAction, OperationScope, VisibleTargetSegmentType
+from mv_law.application.contracts import CleanStep1Op, NormalizationAction
 
 
 class CanonicalStructuredRunner(Protocol):
@@ -145,9 +147,13 @@ class CanonicalLLMMaterializer:
         task_hint_override: str | None = None,
         transaction_kind: CanonicalTransactionKind | None = None,
         request_scope: str | None = None,
+        outside_given_targets: Callable[[CanonicalLawDocument, CanonicalLawDocument], list[str]]
+        | None = None,
     ) -> CanonicalMaterializationOutcome:
+        index = CanonicalIndex(document)
         selection = self._context_selector.select(
             document=document,
+            index=index,
             op=op,
             preferred_target_keys=preferred_target_keys or [],
             rewrite_root_key_override=rewrite_root_key_override,
@@ -179,7 +185,7 @@ class CanonicalLLMMaterializer:
             )
 
         insert_rewrite = _insert_rewrite_target(
-            document=document,
+            index=index,
             op=op,
             preferred_target_keys=preferred_target_keys or [],
             qualification_hint=selection.rewrite_root_key,
@@ -187,10 +193,12 @@ class CanonicalLLMMaterializer:
         task_hint = task_hint_override or _task_hint(op, selection=selection)
         target_root_key = insert_rewrite.target_key if insert_rewrite is not None else selection.rewrite_root_key
         rewrite_safety_policy = _rewrite_safety_policy(
-            document=document,
+            index=index,
             op=op,
             target_root_key=target_root_key,
         )
+        # The index is valid only for the document before this operation.
+        del index
         safety_instruction = _rewrite_safety_apply_instruction(rewrite_safety_policy)
         reflect_safety_instruction = _rewrite_safety_reflect_instruction(rewrite_safety_policy)
         llm_task = _llm_task_for_root(
@@ -269,6 +277,22 @@ class CanonicalLLMMaterializer:
                 llm_task_kind=None if active_llm_task is None else active_llm_task.kind.value,
                 rewrite_safety_policy=rewrite_safety_policy,
             )
+            if trial.status == "applied" and outside_given_targets is not None:
+                # Supplied-targets condition with enforcement: a rewrite that
+                # changes a node outside the reviewed targets fails like any
+                # other deterministic validation, with feedback and a retry.
+                outside = outside_given_targets(document, trial_document)
+                if outside:
+                    trial = CanonicalPayloadApplyResult(
+                        status="needs_review",
+                        issues=[
+                            CanonicalPayloadValidationIssue(
+                                code=GIVEN_TARGETS_CODE,
+                                message=given_targets_message(outside),
+                            )
+                        ],
+                        repairs=trial.repairs,
+                    )
             attempt_record = _attempt_debug(
                 attempt_index=attempt_index,
                 response_debug=response_debug,
@@ -727,22 +751,6 @@ def _task_hint(op: CleanStep1Op, *, selection) -> str:
     return "\n".join(parts)
 
 
-def _suppresses_short_source_quote(op: CleanStep1Op) -> bool:
-    if op.action == NormalizationAction.RECAST or op.scope == OperationScope.CONTAINER:
-        return True
-    if op.action == NormalizationAction.ADD and not _has_satz_target(op):
-        return True
-    return False
-
-
-def _has_satz_target(op: CleanStep1Op) -> bool:
-    return any(
-        segment.type == VisibleTargetSegmentType.SATZ
-        for path in [*op.affected_targets, *op.result_targets]
-        for segment in path.segments
-    )
-
-
 def _rewrite_safety_apply_instruction(rewrite_safety_policy: CanonicalRewriteSafetyPolicy) -> str | None:
     if rewrite_safety_policy.reason != "satz_context_lift":
         return None
@@ -772,11 +780,11 @@ def _rewrite_safety_reflect_instruction(rewrite_safety_policy: CanonicalRewriteS
 
 def _rewrite_safety_policy(
     *,
-    document: CanonicalLawDocument,
+    index: CanonicalIndex,
     op: CleanStep1Op,
     target_root_key: str | None,
 ) -> CanonicalRewriteSafetyPolicy:
-    if _is_satz_context_lift(document=document, op=op, target_root_key=target_root_key):
+    if _is_satz_context_lift(index=index, op=op, target_root_key=target_root_key):
         return CanonicalRewriteSafetyPolicy(
             preserve_descendants=True,
             allow_descendant_changes=True,
@@ -817,13 +825,12 @@ def _reflect_warning_errors(
 
 def _is_satz_context_lift(
     *,
-    document: CanonicalLawDocument,
+    index: CanonicalIndex,
     op: CleanStep1Op,
     target_root_key: str | None,
 ) -> bool:
     if target_root_key is None:
         return False
-    index = CanonicalIndex(document)
     for path in [*op.affected_targets, *op.result_targets]:
         if not _has_satz_segment(path.key):
             continue
@@ -973,7 +980,7 @@ def _has_toc_creation_evidence(issue: CanonicalReflectIssue) -> bool:
 
 def _insert_rewrite_target(
     *,
-    document: CanonicalLawDocument,
+    index: CanonicalIndex,
     op: CleanStep1Op,
     preferred_target_keys: list[str],
     qualification_hint: str | None,
@@ -982,7 +989,6 @@ def _insert_rewrite_target(
         return None
     if _op_has_satz_target(op):
         return None
-    index = CanonicalIndex(document)
     qualification_keys = [
         key
         for key in [qualification_hint, *preferred_target_keys]
@@ -1012,6 +1018,49 @@ def _insert_rewrite_target(
             target_key=target_key,
             parent_key=resolved.parent_key,
             anchor_key=anchor_key,
+            relation=relation,
+        )
+    return _anchor_parent_insert_target(index=index, op=op, preferred_target_keys=preferred_target_keys)
+
+
+def _anchor_parent_insert_target(
+    *,
+    index: CanonicalIndex,
+    op: CleanStep1Op,
+    preferred_target_keys: list[str],
+) -> _InsertRewriteTarget | None:
+    """Place a new element beside its resolved insertion anchor, or inside it.
+
+    Used only when no ordered target key could be qualified to an existing parent, for example a new norm planned as
+    ``Paragraph:445c`` inside nested chapters while no preferred key names it. Without this placement the materializer
+    fell back to the parent chapter as the rewrite root, so the request asked both for the new child only (task
+    "Neues Kind-Element erstellen") and for the whole parent chapter, and refused the answer that followed the task.
+    """
+    if op.insert_anchor is None:
+        return None
+    anchor = index.resolve_path(op.insert_anchor.target)
+    if anchor is None or anchor.canonical_key is None:
+        return None
+    relation = op.insert_anchor.relation
+    sibling = relation in {"before", "after"}
+    parent_key = index.parent_key(anchor.canonical_key) if sibling else anchor.canonical_key
+    if parent_key is None:
+        return None
+    anchor_type = anchor.canonical_key.rsplit("/", 1)[-1].partition(":")[0]
+    for target_key in _ordered_insert_target_keys(op=op, preferred_target_keys=preferred_target_keys):
+        leaf = target_key.rsplit("/", 1)[-1]
+        if sibling and leaf.partition(":")[0] != anchor_type:
+            continue
+        candidate = f"{parent_key}/{leaf}"
+        if _root_element_hint_for_key(candidate) is None:
+            continue
+        resolved = index.resolve_key(candidate)
+        if resolved.canonical_key is not None or resolved.parent_key != parent_key:
+            continue
+        return _InsertRewriteTarget(
+            target_key=candidate,
+            parent_key=parent_key,
+            anchor_key=anchor.canonical_key,
             relation=relation,
         )
     return None
@@ -1180,14 +1229,6 @@ def _base_segment(segment: str) -> str:
     return segment
 
 
-def _leaf_identifier_token(key: str) -> str:
-    leaf = key.rsplit("/", 1)[-1]
-    _node_type, _sep, identifier = leaf.partition(":")
-    if identifier.startswith("Paragraph-"):
-        return identifier.removeprefix("Paragraph-")
-    return identifier
-
-
 def _dump_lifted_targets(lifted_targets) -> tuple[dict[str, object], ...]:
     return tuple(
         {
@@ -1313,6 +1354,21 @@ def _xml_root_debug(xml: str) -> dict[str, str | None]:
         "id": element.get("id"),
         "occurrence": element.get("occurrence"),
     }
+
+
+GIVEN_TARGETS_CODE = "changed_node_outside_given_targets"
+
+
+def given_targets_message(outside: list[str], *, limit: int = 12) -> str:
+    """What the model and the trace are told about nodes changed outside the reviewed targets."""
+
+    shown = ", ".join(outside[:limit])
+    more = "" if len(outside) <= limit else f" and {len(outside) - limit} more"
+    return (
+        "The change touches nodes that are no reviewed target of this amendment: "
+        f"{shown}{more}. Change only the targets of the task and return every "
+        "other node exactly as it was."
+    )
 
 
 def _dump_validation_issue(issue) -> dict[str, object]:

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 from collections.abc import Iterable
@@ -12,6 +13,12 @@ from pathlib import Path, PurePosixPath
 
 _LFS_HEADER = ("version https://git-" + "lfs.github.com/spec/v1").encode()
 _SOURCE_DATA_ROOT = "data"
+# Result tables of the paper: released on purpose, but only as small text tables.
+_RESULT_ROOT = "results"
+_RESULT_SUFFIXES = frozenset({".csv", ".md"})
+# Optional file with private terms (names, accounts, hosts), one per line. It is never
+# tracked; without it the audit checks credentials, addresses and paths only.
+_PRIVATE_TERMS_ENV = "MV_LAW_PRIVATE_TERMS_FILE"
 _CACHE_COMPONENTS = frozenset(
     {
         ".cache",
@@ -86,26 +93,23 @@ _SECRET_SUFFIXES = frozenset(
     {".jks", ".kdbx", ".key", ".keystore", ".p12", ".pem", ".pfx", ".pk8", ".ppk"}
 )
 _SYNTHETIC_SECRET_TESTS = frozenset(
-    {"tests/test_deepinfra_provider.py", "tests/test_provider_runtime.py"}
+    {
+        "tests/test_deepinfra_provider.py",
+        "tests/test_provider_runtime.py",
+        "tests/test_provider_streaming.py",
+    }
 )
 
-# Construct project-specific terms in pieces so the audit does not match its
-# own definitions. Source data is intentionally exempt from identity/private
-# infrastructure matching; it is still checked for credentials and LFS files.
-_PRIVATE_IDENTITY = re.compile(
-    r"\b(?:" + "pri" + "oma|alles" + "odernix|fe" + "lix)\b", re.IGNORECASE
-)
-_LOOPBACK_HOST = "local" + "host"
+# Source data is intentionally exempt from identity/private infrastructure matching; it
+# is still checked for credentials and LFS files. Loopback addresses are not private.
 _FP8_HOST_PREFIX = "fp8-" + "remote-"
 _H200_HOST_PREFIX = "h" + "200-"
 _A40_HOST_PREFIX = "a" + "40-"
 _PRIVATE_INFRASTRUCTURE = re.compile(
     r"(?:"
-    rf"\b(?:{re.escape(_LOOPBACK_HOST)}|"
-    rf"{re.escape(_FP8_HOST_PREFIX)}[a-z0-9.-]+|"
+    rf"\b(?:{re.escape(_FP8_HOST_PREFIX)}[a-z0-9.-]+|"
     rf"{re.escape(_H200_HOST_PREFIX)}[a-z0-9.-]+|"
     rf"{re.escape(_A40_HOST_PREFIX)}[a-z0-9.-]+)\b"
-    r"|\b127(?:\.\d{1,3}){3}\b"
     r"|\b10(?:\.\d{1,3}){3}\b"
     r"|\b192\.168(?:\.\d{1,3}){2}\b"
     r"|\b172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}\b"
@@ -209,7 +213,16 @@ def _path_findings(entry: TrackedEntry) -> Iterable[Finding]:
         yield Finding("tracked_cache", entry.path, "cache content must not be released")
 
     is_source_data = bool(lowered) and lowered[0] == _SOURCE_DATA_ROOT
-    if not is_source_data and any(part in _OUTPUT_COMPONENTS for part in lowered):
+    is_result_table = (
+        bool(lowered)
+        and lowered[0] == _RESULT_ROOT
+        and pure.suffix.casefold() in _RESULT_SUFFIXES
+    )
+    if (
+        not is_source_data
+        and not is_result_table
+        and any(part in _OUTPUT_COMPONENTS for part in lowered)
+    ):
         yield Finding(
             "tracked_output",
             entry.path,
@@ -278,7 +291,20 @@ def _credential_kind(
     return None
 
 
-def _content_findings(path: Path, entry: TrackedEntry) -> Iterable[Finding]:
+def private_terms_pattern(source: Path | None) -> re.Pattern[str] | None:
+    """Pattern of the private terms listed in ``source``, or None without a list."""
+    if source is None:
+        return None
+    lines = source.read_text(encoding="utf-8").splitlines()
+    terms = [re.escape(line.strip()) for line in lines if line.strip()]
+    if not terms:
+        return None
+    return re.compile(r"\b(?:" + "|".join(terms) + r")\b", re.IGNORECASE)
+
+
+def _content_findings(
+    path: Path, entry: TrackedEntry, private_terms: re.Pattern[str] | None
+) -> Iterable[Finding]:
     try:
         with path.open("rb") as handle:
             head = handle.read(8192)
@@ -318,7 +344,8 @@ def _content_findings(path: Path, entry: TrackedEntry) -> Iterable[Finding]:
             )
 
         if not is_source_data and not private_reported:
-            if _PRIVATE_IDENTITY.search(text) or _PRIVATE_INFRASTRUCTURE.search(text):
+            identity = private_terms is not None and private_terms.search(text)
+            if identity or _PRIVATE_INFRASTRUCTURE.search(text):
                 private_reported = True
                 yield Finding(
                     "private_reference",
@@ -331,6 +358,7 @@ def audit_repository(
     root: Path,
     *,
     check_topology: bool = True,
+    private_terms: re.Pattern[str] | None = None,
 ) -> list[Finding]:
     """Return every detected release-policy violation, sorted deterministically."""
 
@@ -422,7 +450,7 @@ def audit_repository(
                 Finding("missing_file", entry.path, "tracked regular file is absent")
             )
             continue
-        findings.extend(_content_findings(path, entry))
+        findings.extend(_content_findings(path, entry, private_terms))
 
     return sorted(set(findings))
 
@@ -445,7 +473,11 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    findings = audit_repository(args.root, check_topology=not args.content_only)
+    listed = os.environ.get(_PRIVATE_TERMS_ENV)
+    terms = private_terms_pattern(Path(listed) if listed else None)
+    findings = audit_repository(
+        args.root, check_topology=not args.content_only, private_terms=terms
+    )
     if findings:
         print(f"release audit failed with {len(findings)} finding(s):")
         for finding in findings:

@@ -1,6 +1,6 @@
 """Canonical XML-like application engine.
 
-The canonical engine is the active thesis application path. It models GiI input
+The canonical engine applies the planned operations. It models GiI input
 as a stable legal tree and applies Step1 operations on that tree without
 rendering GiI XML.
 """

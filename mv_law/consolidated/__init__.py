@@ -1,10 +1,6 @@
 from mv_law.consolidated.artifacts import (
     PreparedConsolidatedDiff,
-    PreparedConsolidatedVersion,
-    PreparedConsolidatedWindow,
-    PreparedConsolidatedWindowIndex,
     PreparedDiffTargetEvidence,
-    build_prepared_diff,
 )
 from mv_law.consolidated.elements import LawElement, LawElementDifference, LawStructureType
 from mv_law.consolidated.identifiers import (
@@ -41,12 +37,8 @@ __all__ = [
     "ParagraphIdentifier",
     "paragraph_identifier_segment",
     "PreparedConsolidatedDiff",
-    "PreparedConsolidatedVersion",
-    "PreparedConsolidatedWindow",
-    "PreparedConsolidatedWindowIndex",
     "PreparedDiffTargetEvidence",
     "RenameAction",
     "UpdateAction",
-    "build_prepared_diff",
     "stable_key_segment",
 ]

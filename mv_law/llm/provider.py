@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Protocol, TypeVar
 
@@ -176,6 +177,18 @@ class LLMProviderProfile(BaseModel):
     api_key_env: str | None = Field(default=None, min_length=1)
     deepinfra_model_spec: DeepInfraModelSpec | None = Field(default=None)
     structured_output: StructuredOutputMode = "json_schema"
+    # Where the length bounds of answer strings are enforced. "in_schema" sends
+    # them to the server inside the response schema. "validated_after_parsing"
+    # leaves them out of the schema that the server enforces and checks them
+    # when the answer is parsed. The second form exists because a server may
+    # enforce a length-bounded string with a grammar that has no escape
+    # sequences: the model then cannot write a double quote, a backslash or a
+    # line break inside the string, and an attempt to do so ends the string and
+    # can run into endless whitespace (observed with vLLM 0.19.0).
+    schema_string_bounds: Literal["in_schema", "validated_after_parsing"] = Field(
+        default="in_schema",
+        exclude_if=lambda value: value == "in_schema",
+    )
     request_params: dict[str, Any]
     deployments: tuple[LLMDeploymentConfig, ...] = Field(min_length=1)
 
@@ -493,6 +506,28 @@ class LLMProviderProfiles(BaseModel):
         return self
 
 
+class FreeTextReply(BaseModel):
+    """The text of a reply to a request that has no response schema.
+
+    A request whose output type is this model, or a subclass of it, is sent
+    without ``response_format``: the server does not constrain the reply, and
+    the assistant's text is kept unchanged in ``text``. There is no JSON
+    parsing and no structured repair; a reply without text is an error of the
+    structured kind, like an unparseable structured reply. Every other request
+    is sent exactly as before.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+
+
+def is_free_text_output(output_type: type[BaseModel]) -> bool:
+    """Whether a request with this output type is sent without a response schema."""
+
+    return isinstance(output_type, type) and issubclass(output_type, FreeTextReply)
+
+
 class StructuredLLM(Protocol):
     """Small structured-completion contract used by application steps."""
 
@@ -642,10 +677,75 @@ def load_provider_profile(
         ) from exc
 
 
+def response_format_without_string_bounds(
+    output_type: type[BaseModel],
+) -> dict[str, Any]:
+    """Response format of a model class, without ``minLength``/``maxLength``.
+
+    The schema is the strict JSON schema that the client library derives from
+    the class; only the two string-length keywords are removed. The parsed
+    answer is still validated against the class, so the bounds keep holding.
+    """
+
+    # Each request owns its dict. Client libraries may modify a response format.
+    return json.loads(
+        _strict_response_format_json(output_type, output_type.__pydantic_validator__)
+    )
+
+
+@lru_cache(maxsize=32)
+def _strict_response_format_json(output_type: type[BaseModel], validator: Any) -> str:
+    from openai.lib import _pydantic
+
+    return json.dumps(
+        {
+            "type": "json_schema",
+            "json_schema": {
+                "schema": _without_string_bounds(
+                    _pydantic.to_strict_json_schema(output_type)
+                ),
+                "name": output_type.__name__,
+                "strict": True,
+            },
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
+@lru_cache(maxsize=32)
+def _output_schema(output_type: type[BaseModel], validator: Any) -> dict[str, Any]:
+    # Pydantic installs a new validator when a model's schema is rebuilt.
+    return output_type.model_json_schema()
+
+
+_SCHEMA_MAPS = frozenset({"properties", "$defs", "definitions", "patternProperties"})
+
+
+def _without_string_bounds(node: Any) -> Any:
+    if isinstance(node, list):
+        return [_without_string_bounds(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    cleaned: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in {"minLength", "maxLength"}:
+            continue
+        if key in _SCHEMA_MAPS and isinstance(value, dict):
+            # Keys of these maps are names, not schema keywords.
+            cleaned[key] = {
+                name: _without_string_bounds(schema) for name, schema in value.items()
+            }
+        else:
+            cleaned[key] = _without_string_bounds(value)
+    return cleaned
+
+
 def output_schema_sha256(output_type: type[BaseModel]) -> str:
     """Return a stable checksum for a Pydantic output schema."""
 
-    encoded = _canonical_json(output_type.model_json_schema()).encode("utf-8")
+    schema = _output_schema(output_type, output_type.__pydantic_validator__)
+    encoded = _canonical_json(schema).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -668,34 +768,12 @@ def structured_request_fingerprint(
         "prompt_name": prompt_name,
         "prompt_version": prompt_version,
         "messages": [dict(message) for message in messages],
-        "output_schema": output_type.model_json_schema(),
+        "output_schema": _output_schema(
+            output_type, output_type.__pydantic_validator__
+        ),
     }
     encoded = _canonical_json(payload).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
-
-
-def derive_logical_request_id(
-    *,
-    role: str,
-    extractor_name: str | None,
-    step_name: str | None,
-    prompt_name: str,
-    prompt_version: str,
-    messages: Sequence[Mapping[str, Any]],
-    output_type: type[BaseModel],
-) -> str:
-    """Derive a stable ID when the caller has no domain-specific case ID."""
-
-    fingerprint = structured_request_fingerprint(
-        role=role,
-        extractor_name=extractor_name,
-        step_name=step_name,
-        prompt_name=prompt_name,
-        prompt_version=prompt_version,
-        messages=messages,
-        output_type=output_type,
-    )
-    return f"llmreq-{fingerprint}"
 
 
 def select_deployment(
@@ -1122,18 +1200,6 @@ class ProviderStructuredLLM:
             for deployment in self.profile.deployments
         }
 
-    @property
-    def token_summary_flush_count(self) -> int:
-        """Return successful explicit summary flushes by this provider instance."""
-
-        with self._telemetry_lock:
-            return self._token_summary_flush_count
-
-    @property
-    def telemetry_writer_health(self) -> dict[str, Any] | None:
-        if self._telemetry_writer is None:
-            return None
-        return self._telemetry_writer.health_snapshot()
 
     def flush_token_usage_summary(
         self,
@@ -1174,32 +1240,6 @@ class ProviderStructuredLLM:
                 f"unable to close provider telemetry: {self._telemetry_path}"
             ) from exc
 
-    async def run_structured(
-        self,
-        *,
-        role: str,
-        extractor_name: str | None = None,
-        step_name: str | None = None,
-        prompt_name: str,
-        prompt_version: str,
-        rendered_prompt: str,
-        output_type: type[TModel],
-        timeout_override_seconds: float | None = None,
-        logical_request_id: str | None = None,
-    ) -> TModel:
-        """Compatibility helper for a single user-message prompt."""
-
-        return await self.run_structured_messages(
-            role=role,
-            extractor_name=extractor_name,
-            step_name=step_name,
-            prompt_name=prompt_name,
-            prompt_version=prompt_version,
-            messages=[{"role": "user", "content": rendered_prompt}],
-            output_type=output_type,
-            timeout_override_seconds=timeout_override_seconds,
-            logical_request_id=logical_request_id,
-        )
 
     async def run_structured_messages(
         self,
@@ -1921,25 +1961,12 @@ class ProviderStructuredLLM:
         config = self.profile.streaming_progress
         if config is None:
             raise AssertionError("stream consumer requires streaming_progress")
-        try:
-            iterator = stream.__aiter__()
-        except AttributeError as exc:
-            raise LLMProviderConfigurationError(
-                "streaming profile received a non-async provider response"
-            ) from exc
-
-        content_buffer = io.StringIO()
         latest_counts: dict[str, int] | None = None
-        latest_finish_reason: str | None = None
-        response_id: str | None = None
-        response_model: str | None = None
-        response_created: int | None = None
         last_progress_monotonic: float | None = None
-        last_progress_utc: str | None = None
+        last_progress_utc: datetime | None = None
         last_emitted_monotonic: float | None = None
         observed_chunk_count = 0
         observed_content_characters = 0
-        next_chunk: asyncio.Future[Any] | None = None
 
         def emit_progress(now: float) -> None:
             nonlocal last_emitted_monotonic
@@ -1985,7 +2012,9 @@ class ProviderStructuredLLM:
                     "classification": classification,
                     "cumulative_token_counts": cumulative_counts,
                     "elapsed_seconds": _rounded_duration(now - service_started),
-                    "last_progress_timestamp_utc": last_progress_utc,
+                    "last_progress_timestamp_utc": (
+                        last_progress_utc.isoformat() if last_progress_utc else None
+                    ),
                     "last_progress_elapsed_seconds": (
                         None
                         if last_progress_monotonic is None
@@ -2005,38 +2034,35 @@ class ProviderStructuredLLM:
             )
             last_emitted_monotonic = now
 
-        try:
+        async def read_chunks() -> dict[str, Any]:
+            nonlocal latest_counts, last_progress_monotonic, last_progress_utc
+            nonlocal observed_chunk_count, observed_content_characters
+            content_buffer = io.StringIO()
+            latest_finish_reason: str | None = None
+            response_id: str | None = None
+            response_model: str | None = None
+            response_created: int | None = None
+            try:
+                iterator = stream.__aiter__()
+            except AttributeError as exc:
+                raise LLMProviderConfigurationError(
+                    "streaming profile received a non-async provider response"
+                ) from exc
             while True:
-                if next_chunk is None:
-                    try:
-                        next_awaitable = anext(iterator)
-                    except TypeError as exc:
-                        raise LLMProviderConfigurationError(
-                            "streaming profile received an invalid async iterator"
-                        ) from exc
-                    next_chunk = asyncio.ensure_future(next_awaitable)
-                done, _ = await asyncio.wait(
-                    {next_chunk},
-                    timeout=config.progress_interval_seconds,
-                )
-                now = time.monotonic()
-                if not done:
-                    if (
-                        last_emitted_monotonic is None
-                        or now - last_emitted_monotonic
-                        >= config.progress_interval_seconds
-                    ):
-                        emit_progress(now)
-                    continue
                 try:
-                    chunk = next_chunk.result()
+                    next_chunk = anext(iterator)
+                except TypeError as exc:
+                    raise LLMProviderConfigurationError(
+                        "streaming profile received an invalid async iterator"
+                    ) from exc
+                try:
+                    chunk = await next_chunk
                 except StopAsyncIteration:
-                    next_chunk = None
                     break
-                next_chunk = None
+                now = time.monotonic()
                 observed_chunk_count += 1
                 last_progress_monotonic = now
-                last_progress_utc = datetime.now(UTC).isoformat()
+                last_progress_utc = datetime.now(UTC)
                 if response_id is None:
                     candidate_id = _get_value(chunk, "id")
                     response_id = (
@@ -2087,39 +2113,72 @@ class ProviderStructuredLLM:
                     or now - last_emitted_monotonic >= config.progress_interval_seconds
                 ):
                     emit_progress(now)
-        finally:
-            if next_chunk is not None and not next_chunk.done():
-                next_chunk.cancel()
-                await asyncio.gather(next_chunk, return_exceptions=True)
-            await _close_async_stream(stream)
+                # A buffered transport can yield many chunks without any I/O wait.
+                if observed_chunk_count % 128 == 0:
+                    await asyncio.sleep(0)
 
-        content = content_buffer.getvalue()
-        if latest_counts is None and not content:
-            raise LLMProviderConfigurationError("streaming provider returned no chunks")
-        if latest_counts is None:
-            raise LLMProviderConfigurationError(
-                "streaming response did not provide exact cumulative usage"
-            )
-        response = {
-            "id": response_id,
-            "model": response_model,
-            "created": response_created,
-            "choices": [
-                {
-                    "index": 0,
-                    "finish_reason": latest_finish_reason,
-                    "message": {
-                        "role": "assistant",
-                        "content": content,
-                    },
-                }
-            ],
-            "usage": {
-                "prompt_tokens": latest_counts["input_tokens"],
-                "completion_tokens": latest_counts["output_tokens"],
-                "total_tokens": latest_counts["total_tokens"],
-            },
-        }
+            content = content_buffer.getvalue()
+            if latest_counts is None and not content:
+                raise LLMProviderConfigurationError(
+                    "streaming provider returned no chunks"
+                )
+            if latest_counts is None:
+                raise LLMProviderConfigurationError(
+                    "streaming response did not provide exact cumulative usage"
+                )
+            response = {
+                "id": response_id,
+                "model": response_model,
+                "created": response_created,
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": latest_finish_reason,
+                        "message": {
+                            "role": "assistant",
+                            "content": content,
+                        },
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": latest_counts["input_tokens"],
+                    "completion_tokens": latest_counts["output_tokens"],
+                    "total_tokens": latest_counts["total_tokens"],
+                },
+            }
+            return response
+
+        # A slow read still needs progress observations. Keep one reader for the
+        # request so a long generation does not create a task and timer per token.
+        reader = asyncio.create_task(read_chunks())
+        try:
+            while True:
+                done, _ = await asyncio.wait(
+                    {reader}, timeout=config.progress_interval_seconds
+                )
+                if done:
+                    response = reader.result()
+                    break
+                now = time.monotonic()
+                if (
+                    last_emitted_monotonic is None
+                    or now - last_emitted_monotonic >= config.progress_interval_seconds
+                ):
+                    emit_progress(now)
+        except BaseException as error:
+            reader.cancel()
+            try:
+                await _close_async_stream(stream)
+            except Exception as close_error:
+                error.add_note(
+                    f"Stream cleanup also failed: {type(close_error).__name__}"
+                )
+            finally:
+                await _wait_for_stream_cleanup(
+                    asyncio.gather(reader, return_exceptions=True)
+                )
+            raise
+        await _close_async_stream(stream)
         return response
 
     @asynccontextmanager
@@ -2219,6 +2278,7 @@ class ProviderStructuredLLM:
                 will_repair = (
                     repair_attempt < self.profile.max_structured_repair_retries
                     and invalid_content is not None
+                    and not is_free_text_output(output_type)
                 )
                 await self._emit_durable_request_telemetry(
                     event="error",
@@ -2240,18 +2300,25 @@ class ProviderStructuredLLM:
                     invalid_content=invalid_content,
                     error=exc,
                 )
-                response = await self._call_deployment_with_adaptive_output_cap(
-                    completion=completion,
-                    route=route,
-                    messages=current_messages,
-                    output_type=output_type,
-                    timeout=timeout,
-                    step_name=step_name,
-                    telemetry=telemetry,
-                    usage=usage,
-                    call_kind="structured_repair",
-                    service_budget=service_budget,
-                )
+                try:
+                    response = await self._call_deployment_with_adaptive_output_cap(
+                        completion=completion,
+                        route=route,
+                        messages=current_messages,
+                        output_type=output_type,
+                        timeout=timeout,
+                        step_name=step_name,
+                        telemetry=telemetry,
+                        usage=usage,
+                        call_kind="structured_repair",
+                        service_budget=service_budget,
+                    )
+                except LLMContextBudgetError as budget_error:
+                    # The invalid reply is too long to be sent back for a repair
+                    # within the context window (possible only when a reply may
+                    # use most of the window). The request ends with the invalid
+                    # reply, as when no repair is left: an observed model outcome.
+                    raise exc from budget_error
         raise AssertionError("unreachable structured repair loop")
 
     def _common_request_kwargs(
@@ -2265,11 +2332,18 @@ class ProviderStructuredLLM:
         kwargs: dict[str, Any] = {
             "model": _litellm_model_name(self.profile),
             "messages": [dict(message) for message in messages],
-            "response_format": output_type,
+            "response_format": (
+                output_type
+                if self.profile.schema_string_bounds == "in_schema"
+                else response_format_without_string_bounds(output_type)
+            ),
             "timeout": _litellm_request_timeout(timeout),
             "num_retries": 0,
             "drop_params": False,
         }
+        if is_free_text_output(output_type):
+            # The server receives no schema and answers in free text.
+            del kwargs["response_format"]
         request_params = dict(self.profile.request_params)
         token_parameter = (
             "max_completion_tokens"
@@ -2293,7 +2367,9 @@ class ProviderStructuredLLM:
         assert self.profile.context_window is not None
         count = conservative_utf8_prompt_token_bound(
             messages,
-            output_schema=output_type.model_json_schema(),
+            output_schema=None
+            if is_free_text_output(output_type)
+            else _output_schema(output_type, output_type.__pydantic_validator__),
         )
         if not self.profile.context_clamp_output_tokens:
             total = count + output_tokens + self.profile.context_safety_margin
@@ -2808,48 +2884,6 @@ def _optional_telemetry_dimension(
     return normalized
 
 
-def _validate_telemetry_log(path: Path) -> int:
-    """Validate an existing JSONL prefix and return its last sequence number."""
-
-    if not path.exists():
-        return 0
-    if path.is_symlink() or not path.is_file():
-        raise LLMProviderConfigurationError(
-            f"provider telemetry path is not a regular file: {path}"
-        )
-    expected_sequence = 1
-    try:
-        with path.open("rb") as stream:
-            for line_number, line in enumerate(stream, start=1):
-                if not line.endswith(b"\n"):
-                    raise LLMProviderConfigurationError(
-                        "provider telemetry has an unterminated crash tail at "
-                        f"line {line_number}: {path}"
-                    )
-                try:
-                    event = json.loads(line)
-                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise LLMProviderConfigurationError(
-                        f"provider telemetry contains invalid JSON at "
-                        f"line {line_number}: {path}"
-                    ) from exc
-                if (
-                    not isinstance(event, dict)
-                    or event.get("schema_version") != "mv_law_llm_request_telemetry_v1"
-                    or event.get("sequence") != expected_sequence
-                ):
-                    raise LLMProviderConfigurationError(
-                        f"provider telemetry schema/sequence mismatch at "
-                        f"line {line_number}: {path}"
-                    )
-                expected_sequence += 1
-    except OSError as exc:
-        raise LLMProviderConfigurationError(
-            f"unable to read provider telemetry: {path}"
-        ) from exc
-    return expected_sequence - 1
-
-
 def _rounded_duration(value: float | None) -> float | None:
     if value is None:
         return None
@@ -3050,16 +3084,6 @@ def _load_litellm_acompletion() -> CompletionCallable:
     return acompletion
 
 
-def _load_litellm_stream_chunk_builder() -> StreamChunkBuilderCallable:
-    try:
-        from litellm import stream_chunk_builder
-    except ImportError as exc:  # pragma: no cover - depends on installation
-        raise LLMProviderConfigurationError(
-            "Streaming LLM execution requires LiteLLM stream_chunk_builder"
-        ) from exc
-    return stream_chunk_builder
-
-
 def _litellm_request_timeout(timeout: float | None) -> Any:
     if timeout is not None:
         return timeout
@@ -3086,14 +3110,21 @@ async def _close_async_stream(stream: Any) -> None:
     structured-timeout outcome remains authoritative if cleanup is stubborn.
     """
 
-    close = getattr(stream, "aclose", None)
-    if close is None:
+    # LiteLLM's OpenAI-compatible wrapper owns an OpenAI AsyncStream.
+    # Its async close() releases this response while leaving the client reusable.
+    close = getattr(stream, "aclose", None) or getattr(stream, "close", None)
+    if not callable(close):
+        transport = getattr(stream, "completion_stream", None)
+        close = getattr(transport, "aclose", None) or getattr(transport, "close", None)
+    if not callable(close):
         return
     result = close()
     if not inspect.isawaitable(result):
         return
-    close_task = asyncio.ensure_future(result)
+    await _wait_for_stream_cleanup(asyncio.ensure_future(result))
 
+
+async def _wait_for_stream_cleanup(cleanup: asyncio.Future[Any]) -> None:
     def consume_close_result(task: asyncio.Future[Any]) -> None:
         try:
             task.exception()
@@ -3102,18 +3133,18 @@ async def _close_async_stream(stream: Any) -> None:
 
     try:
         done, _ = await asyncio.wait(
-            {close_task},
+            {cleanup},
             timeout=ASYNC_STREAM_CLOSE_TIMEOUT_SECONDS,
         )
     except asyncio.CancelledError:
-        close_task.cancel()
-        close_task.add_done_callback(consume_close_result)
+        cleanup.cancel()
+        cleanup.add_done_callback(consume_close_result)
         raise
     if done:
-        close_task.result()
+        cleanup.result()
         return
-    close_task.cancel()
-    close_task.add_done_callback(consume_close_result)
+    cleanup.cancel()
+    cleanup.add_done_callback(consume_close_result)
 
 
 def conservative_utf8_prompt_token_bound(
@@ -3202,6 +3233,12 @@ def _extract_structured_output[TStructured: BaseModel](
     message = _get_value(choices[0], "message")
     if message is None:
         raise LLMStructuredResponseError("Provider response has no message")
+
+    if is_free_text_output(output_type):
+        content = _get_value(message, "content")
+        if not isinstance(content, str) or not content.strip():
+            raise LLMStructuredResponseError("Provider response has no text")
+        return output_type(text=content)
 
     parsed = _get_value(message, "parsed")
     if parsed is not None:

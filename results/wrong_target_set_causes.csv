@@ -1,0 +1,471 @@
+run,law,window,document_id,unit_id,cause,extra_keys,missing_keys
+qwen_seed0,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-2,extra credited,1,0
+qwen_seed0,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-3,extra credited,1,0
+qwen_seed0,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-6,extra credited,3,0
+qwen_seed0,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-7,extra credited,2,0
+qwen_seed0,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-8,extra credited,2,0
+qwen_seed0,bgb,2020-01-10__2020-04-05,2020/14/3,span-1-node-3,outside transaction targets,2,5
+qwen_seed0,bgb,2020-11-20__2020-12-01,2020/47/3,span-1-node-2,missing reviewed,0,3
+qwen_seed0,bgb,2021-04-10__2021-05-22,2021/24/1,missing-source-path:5752a55a-967c-49c7-ae13-875078f2b423,missing reviewed,0,19
+qwen_seed0,bgb,2021-05-22__2021-06-11,2021/29/6,span-1-node-1,missing reviewed,0,2
+qwen_seed0,bgb,2021-05-22__2021-06-11,2021/29/6,span-1-node-5,extra credited,1,0
+qwen_seed0,bgb,2021-05-22__2021-06-11,2021/29/6,span-1-node-6,extra credited,2,0
+qwen_seed0,bgb,2021-07-07__2021-07-08,2021/37/7,span-1-node-4,extra credited,2,0
+qwen_seed0,bgb,2021-07-07__2021-07-08,2021/37/7,span-1-node-5,extra credited,2,0
+qwen_seed0,bgb,2021-07-07__2021-07-08,2021/37/7,span-1-node-6,extra credited,2,0
+qwen_seed0,bgb,2021-07-08__2021-11-19,2021/53/5,span-1-node-4,outside transaction targets,5,5
+qwen_seed0,bgb,2021-11-19__2021-12-01,2021/35/1,span-1-node-2,outside transaction targets,1,1
+qwen_seed0,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-11,missing reviewed,0,2
+qwen_seed0,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-12,outside transaction targets,2,4
+qwen_seed0,bgb,2021-12-30__2022-01-01,2021/37/9,span-1-node-2,outside transaction targets,3,4
+qwen_seed0,bgb,2022-04-22__2022-05-28,2021/53/7,span-1-node-10,missing reviewed,0,2
+qwen_seed0,bgb,2022-04-22__2022-05-28,2021/53/7,span-1-node-11,outside transaction targets,0,4
+qwen_seed0,bgb,2022-04-22__2022-05-28,2021/53/7,span-1-node-13,outside transaction targets,0,3
+qwen_seed0,bgb,2022-06-24__2022-07-01,2021/53/5,span-1-node-8,outside transaction targets,0,11
+qwen_seed0,bgb,2022-06-24__2022-07-01,2021/53/5,span-1-node-9,outside transaction targets,0,21
+qwen_seed0,bgb,2022-07-06__2022-07-22,2022/26/3,span-1-node-7,extra credited,1,0
+qwen_seed0,bgb,2022-07-22__2022-08-01,2021/52/1,span-1-node-2,missing reviewed,0,1
+qwen_seed0,bgb,2022-07-22__2022-08-01,2021/52/1,span-1-node-4,missing reviewed,0,1
+qwen_seed0,bgb,2022-11-15__2023-01-01,2021/21/2,span-1-node-32,missing reviewed,0,2
+qwen_seed0,bgb,2022-11-15__2023-01-01,2022/41/1,span-1-node-2,outside transaction targets,2,3
+qwen_seed0,bgb,2023-07-01__2023-08-01,2022/26/3,span-1-node-2,extra credited,1,0
+qwen_seed0,bgb,2023-07-01__2023-08-01,2022/26/3,span-1-node-3,extra credited,2,0
+qwen_seed0,bgb,2023-08-01__2023-10-14,2023/272/1,span-1-node-4,outside transaction targets,10,20
+qwen_seed0,bgb,2023-12-30__2024-01-01,2023/280/1,span-1-node-10,missing reviewed,0,5
+qwen_seed0,bgb,2023-12-30__2024-01-01,2023/411/1,span-2-node-2,outside transaction targets,1,1
+qwen_seed0,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-3,missing reviewed,0,2
+qwen_seed0,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-7,missing reviewed,0,5
+qwen_seed0,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-34,outside transaction targets,0,2
+qwen_seed0,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-41,missing reviewed,0,3
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-7,extra credited,1,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-8,extra credited,1,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-25,extra credited,1,1
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-27,outside transaction targets,5,4
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-28,extra credited,1,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-29,missing reviewed,0,1
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-31,extra credited,1,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-32,extra credited,1,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-35,extra credited,3,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-36,extra credited,4,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-7,outside transaction targets,1,1
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-12,outside transaction targets,18,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-13,outside transaction targets,18,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-14,outside transaction targets,16,4
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-15,outside transaction targets,18,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-17,outside transaction targets,18,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-18,outside transaction targets,18,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-19,outside transaction targets,16,5
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-20,outside transaction targets,18,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-28,extra credited,5,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-30,extra credited,2,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-31,extra credited,2,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-32,extra credited,2,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-50,extra credited,2,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-51,extra credited,2,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-66,extra credited,1,3
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-67,extra credited,1,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-70,outside transaction targets,3,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-72,outside transaction targets,5,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-73,extra credited,4,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-75,extra credited,1,0
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-86,outside transaction targets,1,1
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-88,missing reviewed,0,11
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-92,extra credited,1,1
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-95,outside transaction targets,1,1
+qwen_seed0,estg,2020-01-10__2020-01-18,2019/52/2,span-1-node-6,outside transaction targets,2,0
+qwen_seed0,estg,2020-01-18__2020-03-05,2019/48/1,span-3-node-2,missing reviewed,0,2
+qwen_seed0,estg,2020-03-13__2020-04-05,2019/48/1,span-4-node-7,outside transaction targets,1,1
+qwen_seed0,estg,2020-06-27__2020-06-30,2020/30/1,span-1-node-2,outside transaction targets,1,1
+qwen_seed0,estg,2020-06-27__2020-06-30,2020/30/1,span-1-node-3,outside transaction targets,1,1
+qwen_seed0,estg,2020-08-14__2020-08-19,2020/38/3,span-1-node-4,outside transaction targets,1,1
+qwen_seed0,estg,2020-08-14__2020-08-19,2020/38/3,span-1-node-5,outside transaction targets,4,5
+qwen_seed0,estg,2020-08-14__2020-08-19,2020/38/3,span-1-node-6,outside transaction targets,1,1
+qwen_seed0,estg,2020-12-10__2020-12-16,2020/61/2,span-1-node-12,missing reviewed,0,4
+qwen_seed0,estg,2020-12-16__2021-01-01,2019/52/2,span-2-node-3,outside transaction targets,1,0
+qwen_seed0,estg,2020-12-16__2021-01-01,2019/52/2,span-2-node-4,extra credited,1,0
+qwen_seed0,estg,2020-12-16__2021-01-01,2019/52/2,span-2-node-7,missing reviewed,0,2
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-1,outside transaction targets,2,2
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-7,missing reviewed,0,1
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-20,outside transaction targets,4,1
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-22,extra credited,2,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-23,extra credited,2,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-30,missing reviewed,0,4
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-36,extra credited,1,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-37,extra credited,1,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-40,extra credited,3,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-41,extra credited,1,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-11,extra credited,2,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-12,extra credited,2,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-14,extra credited,2,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-15,extra credited,2,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-30,outside transaction targets,7,2
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-31,outside transaction targets,7,0
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-35,extra credited,1,0
+qwen_seed0,estg,2021-01-25__2021-03-18,2021/10/4,span-1-node-6,outside transaction targets,4,1
+qwen_seed0,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-10,outside transaction targets,1,1
+qwen_seed0,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-24,missing reviewed,0,2
+qwen_seed0,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-25,outside transaction targets,7,4
+qwen_seed0,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-42,outside transaction targets,3,3
+qwen_seed0,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-52,extra credited,9,0
+qwen_seed0,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-53,outside transaction targets,1,1
+qwen_seed0,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-56,extra credited,33,0
+qwen_seed0,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-7,outside transaction targets,2,0
+qwen_seed0,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-8,extra credited,2,0
+qwen_seed0,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-14,missing reviewed,0,1
+qwen_seed0,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-20,extra credited,4,0
+qwen_seed0,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-21,extra credited,1,0
+qwen_seed0,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-22,extra credited,4,0
+qwen_seed0,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-23,extra credited,4,0
+qwen_seed0,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-24,extra credited,4,0
+qwen_seed0,estg,2021-07-01__2021-07-16,2021/37/1,span-1-node-4,missing reviewed,0,2
+qwen_seed0,estg,2021-07-01__2021-07-16,2021/37/1,span-1-node-10,missing reviewed,0,3
+qwen_seed0,estg,2021-07-01__2021-07-16,2021/37/1,span-1-node-26,extra credited,1,0
+qwen_seed0,estg,2021-07-01__2021-07-16,2021/37/1,span-1-node-27,extra credited,1,0
+qwen_seed0,estg,2021-07-01__2021-07-16,2021/37/1,span-1-node-28,extra credited,2,0
+qwen_seed0,estg,2021-07-20__2021-07-21,2021/37/3,span-1-node-1,missing reviewed,0,7
+qwen_seed0,estg,2021-07-21__2021-07-23,2021/46/7,post-corrector-unmarked-fna-1,missing reviewed,0,6
+qwen_seed0,estg,2021-08-12__2022-01-01,2020/58/1,span-2-node-6,missing reviewed,0,1
+qwen_seed0,estg,2021-08-12__2022-01-01,2021/37/1,span-1-node-23,outside transaction targets,3,3
+qwen_seed0,estg,2022-01-01__2022-05-28,2022/17/2,span-1-node-3,outside transaction targets,1,0
+qwen_seed0,estg,2022-01-01__2022-05-28,2022/17/2,span-1-node-7,outside transaction targets,5,36
+qwen_seed0,estg,2022-01-01__2022-05-28,2022/17/2,span-2-node-3,extra credited,2,0
+qwen_seed0,estg,2022-06-24__2022-06-25,2022/20/2,span-3-node-12,extra credited,5,0
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-16,outside transaction targets,3,3
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-22,extra credited,1,0
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-23,extra credited,1,0
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-32,outside transaction targets,3,1
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-34,extra credited,3,1
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-35,extra credited,2,0
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-37,outside transaction targets,3,1
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-38,extra credited,2,0
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-39,extra credited,2,0
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-54,extra credited,1,0
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-59,missing reviewed,0,1
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-66,extra credited,3,0
+qwen_seed0,estg,2022-12-29__2023-01-01,2020/65/1,span-4-node-2,missing reviewed,0,2
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/49/1,span-2-node-5,extra credited,1,0
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/49/1,span-2-node-6,extra credited,1,0
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-23,outside transaction targets,1,1
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-31,extra credited,2,0
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-33,extra credited,2,0
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-53,outside transaction targets,5,3
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-59,missing reviewed,0,3
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-60,extra credited,1,1
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-61,missing reviewed,0,2
+qwen_seed0,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-21,extra credited,1,0
+qwen_seed0,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-25,extra credited,6,0
+qwen_seed0,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-27,extra credited,1,0
+qwen_seed0,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-28,extra credited,3,0
+qwen_seed0,estg,2023-12-28__2024-01-01,2020/65/1,span-5-node-2,extra credited,2,0
+qwen_seed0,estg,2023-12-28__2024-01-01,2020/65/1,span-5-node-5,extra credited,4,0
+qwen_seed0,estg,2023-12-28__2024-01-01,2020/65/1,span-5-node-6,outside transaction targets,5,0
+qwen_seed0,estg,2023-12-28__2024-01-01,2021/28/1,post-corrector-unmarked-fna-2,extra credited,5,0
+qwen_seed0,estg,2023-12-28__2024-01-01,2022/51/1,span-6-node-7,missing reviewed,0,18
+qwen_seed0,estg,2023-12-28__2024-01-01,2023/354/1,span-1-node-17,extra credited,1,0
+qwen_seed0,estg,2023-12-28__2024-01-01,2023/354/1,span-1-node-18,extra credited,1,0
+qwen_seed0,estg,2024-01-01__2024-01-06,2023/411/1,span-2-node-7,outside transaction targets,6,2
+qwen_seed0,estg,2024-01-01__2024-01-06,2023/411/1,span-2-node-9,outside transaction targets,5,0
+qwen_seed0,estg,2024-01-01__2024-01-06,2023/411/1,span-2-node-10,outside transaction targets,5,0
+qwen_seed0,estg,2024-01-01__2024-01-06,2023/411/1,span-2-node-19,missing reviewed,0,1
+qwen_seed0,estg,2024-01-09__2024-04-04,2024/108/1,span-1-node-9,extra credited,1,0
+qwen_seed0,estg,2024-01-09__2024-04-04,2024/108/1,span-1-node-10,extra credited,2,0
+qwen_seed0,estg,2024-01-09__2024-04-04,2024/108/1,span-1-node-14,outside transaction targets,55,0
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-5,missing reviewed,0,1
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-12,outside transaction targets,1,1
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-17,extra credited,8,0
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-19,extra credited,8,0
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-26,missing reviewed,0,1
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-28,outside transaction targets,3,0
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-3-node-2,extra credited,1,2
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-3-node-3,outside transaction targets,1,1
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-3-node-15,extra credited,6,0
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-4-node-4,outside transaction targets,1,1
+qwen_seed0,estg,2024-04-09__2024-10-30,2024/321/1,span-1-node-6,extra credited,1,0
+qwen_seed0,estg,2024-04-09__2024-10-30,2024/321/1,span-1-node-7,outside transaction targets,5,4
+qwen_seed0,estg,2024-10-30__2024-12-06,2024/386/1,span-1-node-2,outside transaction targets,1,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-2-node-5,extra credited,3,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-2-node-6,extra credited,3,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-2-node-7,extra credited,3,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-1,missing reviewed,0,2
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-8,extra credited,2,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-9,extra credited,2,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-10,extra credited,3,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-11,extra credited,3,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-14,missing reviewed,0,1
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-27,extra credited,2,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-28,extra credited,2,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-29,extra credited,3,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-30,extra credited,3,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-38,outside transaction targets,1,1
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-43,extra credited,3,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-57,extra credited,2,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-64,missing reviewed,0,2
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-82,extra credited,19,0
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-93,missing reviewed,0,2
+qwen_seed0,estg,2024-12-14__2024-12-18,2024/323/1,span-1-node-4,missing reviewed,0,3
+qwen_seed0,estg,2024-12-14__2024-12-18,2024/323/1,span-1-node-5,extra credited,4,0
+qwen_seed0,estg,2024-12-14__2024-12-18,2024/323/1,span-1-node-6,missing reviewed,0,3
+qwen_seed0,estg,2024-12-20__2025-01-01,2019/48/1,span-5-node-3,missing reviewed,0,1
+qwen_seed0,estg,2024-12-20__2025-01-01,2019/48/1,span-5-node-4,outside transaction targets,9,10
+qwen_seed0,estg,2024-12-20__2025-01-01,2024/108/1,span-5-node-8,outside transaction targets,4,0
+qwen_seed0,estg,2024-12-20__2025-01-01,2024/387/1,span-4-node-4,extra credited,1,0
+qwen_seed0,estg,2024-12-20__2025-01-01,2024/387/1,span-4-node-19,outside transaction targets,4,0
+qwen_seed0,estg,2025-07-10__2025-07-19,2025/161/1,span-1-node-7,extra credited,1,0
+qwen_seed0,hgb,2019-07-24__2019-10-31,2019/23/4,span-1-node-1,outside transaction targets,2,0
+qwen_seed0,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-2,outside transaction targets,1,1
+qwen_seed0,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-6,extra credited,1,20
+qwen_seed0,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-17,extra credited,4,0
+qwen_seed0,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-18,outside transaction targets,1,5
+qwen_seed0,hgb,2020-06-30__2020-08-20,2020/38/2,span-1-node-17,missing reviewed,0,2
+qwen_seed0,hgb,2020-06-30__2020-08-20,2020/38/2,span-1-node-41,missing reviewed,0,7
+qwen_seed0,hgb,2020-11-06__2021-01-01,2020/66/3,span-1-node-1,missing reviewed,0,3
+qwen_seed0,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-3,missing reviewed,0,4
+qwen_seed0,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-8,missing reviewed,0,1
+qwen_seed0,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-11,outside transaction targets,3,1
+qwen_seed0,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-13,outside transaction targets,2,0
+qwen_seed0,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-14,extra credited,2,0
+qwen_seed0,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-17,missing reviewed,0,7
+qwen_seed0,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-18,missing reviewed,0,1
+qwen_seed0,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-31,extra credited,3,0
+qwen_seed0,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-94,missing reviewed,0,1
+qwen_seed0,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-95,extra credited,1,1
+qwen_seed0,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-100,missing reviewed,0,1
+qwen_seed0,hgb,2021-08-02__2021-09-23,2021/51/2,span-1-node-6,extra credited,1,0
+qwen_seed0,hgb,2021-08-02__2021-09-23,2021/51/2,span-1-node-10,outside transaction targets,1,1
+qwen_seed0,hgb,2021-08-02__2021-09-23,2021/51/2,span-1-node-13,outside transaction targets,1,1
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-30,extra credited,1,0
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-31,extra credited,1,0
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-35,missing reviewed,0,3
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-59,missing reviewed,0,1
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-62,extra credited,1,0
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-123,missing reviewed,0,8
+qwen_seed0,hgb,2022-09-06__2023-03-02,2023/51/1,span-1-node-3,missing reviewed,0,5
+qwen_seed0,hgb,2022-09-06__2023-03-02,2023/51/1,span-1-node-7,extra credited,1,0
+qwen_seed0,hgb,2022-09-06__2023-03-02,2023/51/1,span-1-node-8,extra credited,1,0
+qwen_seed0,hgb,2022-09-06__2023-03-02,2023/51/1,span-1-node-9,extra credited,1,0
+qwen_seed0,hgb,2022-09-06__2023-03-02,2023/51/1,span-1-node-12,extra credited,1,0
+qwen_seed0,hgb,2023-03-08__2023-03-16,2023/64/1,post-corrector-unmarked-fna-1,missing reviewed,0,5
+qwen_seed0,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-9,missing reviewed,0,1
+qwen_seed0,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-25,extra credited,2,0
+qwen_seed0,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-42,extra credited,2,0
+qwen_seed0,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-48,missing reviewed,0,2
+qwen_seed0,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-62,missing reviewed,0,6
+qwen_seed0,hgb,2023-10-14__2023-12-28,2023/397/1,span-1-node-4,missing reviewed,0,1
+qwen_seed0,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-13,outside transaction targets,0,7
+qwen_seed0,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-32,missing reviewed,0,2
+qwen_seed0,hgb,2024-03-28__2024-04-17,2024/120/1,span-1-node-9,extra credited,1,0
+qwen_seed0,hgb,2024-03-28__2024-04-17,2024/120/1,span-1-node-10,extra credited,1,0
+qwen_seed0,hgb,2024-03-28__2024-04-17,2024/120/1,span-1-node-13,extra credited,5,0
+qwen_seed0,hgb,2024-03-28__2024-04-17,2024/120/1,span-1-node-14,extra credited,5,0
+qwen_seed0,hgb,2024-03-28__2024-04-17,2024/120/1,span-1-node-16,outside transaction targets,5,0
+qwen_seed0,hgb,2024-03-28__2024-04-17,2024/120/1,span-1-node-17,outside transaction targets,5,0
+qwen_seed0,stgb,2019-12-02__2020-03-13,2020/11/1,span-1-node-6,missing reviewed,0,2
+qwen_seed0,stgb,2020-03-13__2020-06-25,2020/28/3,span-1-node-3,missing reviewed,0,2
+qwen_seed0,stgb,2020-06-25__2020-07-17,2020/35/4,span-1-node-5,extra credited,1,0
+qwen_seed0,stgb,2020-06-25__2020-07-17,2020/35/4,span-1-node-6,extra credited,1,0
+qwen_seed0,stgb,2020-06-25__2020-07-17,2020/35/4,span-1-node-7,extra credited,2,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/45/2,span-1-node-10,extra credited,1,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-10,outside transaction targets,3,3
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-21,extra credited,1,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-22,extra credited,1,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-31,extra credited,1,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-37,missing reviewed,0,2
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-46,extra credited,1,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-67,missing reviewed,0,1
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-76,extra credited,2,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-82,extra credited,1,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-83,extra credited,1,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-88,extra credited,1,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-100,extra credited,2,0
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-110,missing reviewed,0,2
+qwen_seed0,stgb,2021-01-01__2021-03-18,2021/10/3,span-1-node-4,extra credited,1,0
+qwen_seed0,stgb,2021-01-01__2021-03-18,2021/10/3,span-1-node-5,extra credited,1,0
+qwen_seed0,stgb,2021-01-01__2021-03-18,2021/10/3,span-1-node-6,outside transaction targets,8,15
+qwen_seed0,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-12,missing reviewed,0,2
+qwen_seed0,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-17,outside transaction targets,2,4
+qwen_seed0,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-2,outside transaction targets,1,1
+qwen_seed0,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-7,extra credited,1,0
+qwen_seed0,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-10,outside transaction targets,3,0
+qwen_seed0,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-11,outside transaction targets,7,1
+qwen_seed0,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-25,extra credited,1,0
+qwen_seed0,stgb,2021-04-07__2021-07-01,2021/33/2,span-1-node-12,extra credited,3,0
+qwen_seed0,stgb,2021-04-07__2021-07-01,2021/33/2,span-1-node-13,extra credited,2,0
+qwen_seed0,stgb,2021-04-07__2021-07-01,2021/33/2,span-1-node-16,extra credited,2,0
+qwen_seed0,stgb,2021-04-07__2021-07-01,2021/33/2,span-1-node-23,outside transaction targets,1,16
+qwen_seed0,stgb,2021-07-07__2021-10-05,2021/54/2,span-1-node-3,extra credited,1,0
+qwen_seed0,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-11,extra credited,1,0
+qwen_seed0,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-12,extra credited,1,0
+qwen_seed0,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-18,missing reviewed,0,1
+qwen_seed0,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-20,outside transaction targets,2,5
+qwen_seed0,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-21,outside transaction targets,3,14
+qwen_seed0,stgb,2022-05-11__2022-07-20,2022/25/2,span-1-node-4,missing reviewed,0,8
+qwen_seed0,stgb,2022-08-01__2022-12-09,2022/48/2,span-1-node-9,extra credited,1,0
+qwen_seed0,stgb,2022-08-01__2022-12-09,2022/48/2,span-1-node-10,extra credited,1,0
+qwen_seed0,stgb,2023-06-25__2023-10-01,2023/203/1,span-1-node-7,outside transaction targets,1,1
+qwen_seed0,stgb,2023-06-25__2023-10-01,2023/203/1,span-1-node-14,outside transaction targets,4,0
+qwen_seed0,stgb,2024-02-01__2024-04-01,2024/109/1,span-1-node-1,outside transaction targets,4,4
+qwen_seed0,stgb,2024-02-01__2024-04-01,2024/109/1,span-1-node-4,extra credited,1,0
+given_targets_enforced,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-7,extra credited,2,0
+given_targets_enforced,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-8,extra credited,2,0
+given_targets_enforced,bgb,2020-11-20__2020-12-01,2020/47/3,span-1-node-2,missing reviewed,0,3
+given_targets_enforced,bgb,2021-05-22__2021-06-11,2021/29/6,span-1-node-5,extra credited,1,0
+given_targets_enforced,bgb,2021-05-22__2021-06-11,2021/29/6,span-1-node-6,extra credited,2,0
+given_targets_enforced,bgb,2021-07-07__2021-07-08,2021/37/7,span-1-node-4,extra credited,2,0
+given_targets_enforced,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-4,extra credited,1,0
+given_targets_enforced,bgb,2021-12-30__2022-01-01,2021/37/9,span-1-node-2,missing reviewed,0,2
+given_targets_enforced,bgb,2022-07-06__2022-07-22,2022/26/3,span-1-node-6,extra credited,1,0
+given_targets_enforced,bgb,2022-07-06__2022-07-22,2022/26/3,span-1-node-7,extra credited,1,0
+given_targets_enforced,bgb,2022-07-22__2022-08-01,2021/52/1,span-1-node-2,missing reviewed,0,1
+given_targets_enforced,bgb,2022-07-22__2022-08-01,2021/52/1,span-1-node-4,missing reviewed,0,1
+given_targets_enforced,bgb,2022-11-15__2023-01-01,2021/21/2,span-1-node-32,missing reviewed,0,2
+given_targets_enforced,bgb,2023-07-01__2023-08-01,2022/26/3,span-1-node-2,extra credited,1,0
+given_targets_enforced,bgb,2023-07-01__2023-08-01,2022/26/3,span-1-node-3,extra credited,2,0
+given_targets_enforced,bgb,2025-01-01__2025-05-01,2024/185/1,span-1-node-22,missing reviewed,0,42
+given_targets_enforced,estg,2019-07-02__2019-07-24,2019/27/1,span-1-node-3,extra credited,5,0
+given_targets_enforced,estg,2019-07-02__2019-07-24,2019/27/1,span-1-node-18,extra credited,1,0
+given_targets_enforced,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-3,missing reviewed,0,2
+given_targets_enforced,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-5,missing reviewed,0,4
+given_targets_enforced,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-7,missing reviewed,0,4
+given_targets_enforced,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-41,missing reviewed,0,3
+given_targets_enforced,estg,2019-12-02__2020-01-10,2018/42/1,span-1-node-19,extra credited,1,0
+given_targets_enforced,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-15,extra credited,4,0
+given_targets_enforced,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-20,extra credited,4,0
+given_targets_enforced,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-57,extra credited,1,0
+given_targets_enforced,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-72,extra credited,5,0
+given_targets_enforced,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-73,extra credited,5,0
+given_targets_enforced,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-75,extra credited,1,0
+given_targets_enforced,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-88,missing reviewed,0,11
+given_targets_enforced,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-92,extra credited,1,1
+given_targets_enforced,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-95,extra credited,1,1
+given_targets_enforced,estg,2020-01-18__2020-03-05,2019/48/1,span-3-node-2,missing reviewed,0,2
+given_targets_enforced,estg,2020-12-16__2021-01-01,2019/52/2,span-2-node-6,missing reviewed,0,2
+given_targets_enforced,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-16,missing reviewed,0,1
+given_targets_enforced,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-30,missing reviewed,0,4
+given_targets_enforced,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-40,extra credited,3,0
+given_targets_enforced,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-15,missing reviewed,0,1
+given_targets_enforced,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-18,extra credited,1,0
+given_targets_enforced,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-28,extra credited,4,0
+given_targets_enforced,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-35,extra credited,1,0
+given_targets_enforced,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-24,missing reviewed,0,2
+given_targets_enforced,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-25,missing reviewed,0,2
+given_targets_enforced,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-56,extra credited,25,0
+given_targets_enforced,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-20,extra credited,4,0
+given_targets_enforced,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-21,extra credited,1,0
+given_targets_enforced,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-22,extra credited,4,0
+given_targets_enforced,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-23,extra credited,4,0
+given_targets_enforced,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-24,extra credited,4,0
+given_targets_enforced,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-27,extra credited,1,0
+given_targets_enforced,estg,2021-06-26__2021-07-01,2021/30/1,span-1-node-4,missing reviewed,0,3
+given_targets_enforced,estg,2021-07-01__2021-07-16,2021/37/1,span-1-node-4,missing reviewed,0,2
+given_targets_enforced,estg,2021-07-01__2021-07-16,2021/37/1,span-1-node-10,missing reviewed,0,3
+given_targets_enforced,estg,2021-07-20__2021-07-21,2021/37/3,span-1-node-1,missing reviewed,0,7
+given_targets_enforced,estg,2021-08-12__2022-01-01,2020/58/1,span-2-node-12,missing reviewed,0,1
+given_targets_enforced,estg,2022-06-24__2022-06-25,2022/20/2,span-3-node-12,extra credited,5,0
+given_targets_enforced,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-32,extra credited,1,0
+given_targets_enforced,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-54,extra credited,1,0
+given_targets_enforced,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-59,missing reviewed,0,1
+given_targets_enforced,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-70,missing reviewed,0,6
+given_targets_enforced,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-71,extra credited,1,3
+given_targets_enforced,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-72,extra credited,1,1
+given_targets_enforced,estg,2022-12-29__2023-01-01,2020/65/1,span-4-node-2,missing reviewed,0,2
+given_targets_enforced,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-33,extra credited,2,0
+given_targets_enforced,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-59,missing reviewed,0,3
+given_targets_enforced,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-60,extra credited,1,1
+given_targets_enforced,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-61,missing reviewed,0,2
+given_targets_enforced,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-21,missing reviewed,0,4
+given_targets_enforced,estg,2023-12-28__2024-01-01,2022/51/1,span-6-node-7,missing reviewed,0,18
+given_targets_enforced,estg,2023-12-28__2024-01-01,2023/354/1,span-1-node-18,extra credited,1,0
+given_targets_enforced,estg,2024-01-09__2024-04-04,2024/108/1,span-1-node-9,extra credited,1,0
+given_targets_enforced,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-5,missing reviewed,0,1
+given_targets_enforced,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-19,extra credited,8,0
+given_targets_enforced,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-26,missing reviewed,0,1
+given_targets_enforced,estg,2024-04-04__2024-04-09,2024/108/1,span-3-node-15,extra credited,8,0
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-2-node-7,extra credited,3,0
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-1,missing reviewed,0,2
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-11,extra credited,2,0
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-21,missing reviewed,0,1
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-30,extra credited,3,0
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-57,extra credited,2,0
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-64,missing reviewed,0,2
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-76,extra credited,14,0
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-82,extra credited,19,0
+given_targets_enforced,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-93,missing reviewed,0,2
+given_targets_enforced,estg,2024-12-14__2024-12-18,2024/323/1,span-1-node-1,missing reviewed,0,1
+given_targets_enforced,estg,2024-12-14__2024-12-18,2024/323/1,span-1-node-4,missing reviewed,0,3
+given_targets_enforced,estg,2024-12-14__2024-12-18,2024/323/1,span-1-node-5,extra credited,4,0
+given_targets_enforced,estg,2024-12-14__2024-12-18,2024/323/1,span-1-node-6,missing reviewed,0,3
+given_targets_enforced,estg,2024-12-20__2025-01-01,2019/48/1,span-5-node-3,missing reviewed,0,1
+given_targets_enforced,estg,2024-12-20__2025-01-01,2021/60/2,span-1-node-7,missing reviewed,0,1
+given_targets_enforced,estg,2024-12-20__2025-01-01,2021/60/2,span-1-node-10,extra credited,1,0
+given_targets_enforced,estg,2024-12-20__2025-01-01,2024/108/1,span-5-node-8,extra credited,2,0
+given_targets_enforced,estg,2024-12-20__2025-01-01,2024/387/1,span-4-node-4,extra credited,1,0
+given_targets_enforced,estg,2025-07-10__2025-07-19,2025/161/1,span-1-node-7,extra credited,1,0
+given_targets_enforced,estg,2025-07-10__2025-07-19,2025/161/1,span-1-node-8,extra credited,1,0
+given_targets_enforced,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-2,missing reviewed,0,1
+given_targets_enforced,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-6,extra credited,1,10
+given_targets_enforced,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-17,missing reviewed,0,1
+given_targets_enforced,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-21,missing reviewed,0,20
+given_targets_enforced,hgb,2020-06-30__2020-08-20,2020/38/2,span-1-node-41,missing reviewed,0,7
+given_targets_enforced,hgb,2020-11-06__2021-01-01,2020/66/3,span-1-node-1,missing reviewed,0,3
+given_targets_enforced,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-3,missing reviewed,0,4
+given_targets_enforced,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-11,extra credited,1,0
+given_targets_enforced,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-14,extra credited,1,0
+given_targets_enforced,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-16,extra credited,1,0
+given_targets_enforced,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-17,missing reviewed,0,7
+given_targets_enforced,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-18,missing reviewed,0,1
+given_targets_enforced,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-30,missing reviewed,0,3
+given_targets_enforced,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-53,extra credited,1,0
+given_targets_enforced,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-94,extra credited,1,0
+given_targets_enforced,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-103,missing reviewed,0,1
+given_targets_enforced,hgb,2021-08-02__2021-09-23,2021/51/2,span-1-node-6,extra credited,1,0
+given_targets_enforced,hgb,2021-08-02__2021-09-23,2021/51/2,span-1-node-13,extra credited,2,0
+given_targets_enforced,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-32,extra credited,3,0
+given_targets_enforced,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-33,extra credited,9,0
+given_targets_enforced,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-35,missing reviewed,0,3
+given_targets_enforced,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-51,extra credited,37,0
+given_targets_enforced,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-62,extra credited,1,0
+given_targets_enforced,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-123,missing reviewed,0,8
+given_targets_enforced,hgb,2022-09-06__2023-03-02,2023/51/1,span-1-node-7,extra credited,1,0
+given_targets_enforced,hgb,2022-09-06__2023-03-02,2023/51/1,span-1-node-9,extra credited,1,0
+given_targets_enforced,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-3,extra credited,2,0
+given_targets_enforced,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-9,missing reviewed,0,1
+given_targets_enforced,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-25,extra credited,2,0
+given_targets_enforced,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-30,missing reviewed,0,2
+given_targets_enforced,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-41,missing reviewed,0,2
+given_targets_enforced,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-44,extra credited,3,4
+given_targets_enforced,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-45,extra credited,5,1
+given_targets_enforced,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-46,extra credited,2,0
+given_targets_enforced,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-48,missing reviewed,0,2
+given_targets_enforced,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-13,missing reviewed,0,6
+given_targets_enforced,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-18,missing reviewed,0,1
+given_targets_enforced,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-32,missing reviewed,0,2
+given_targets_enforced,stgb,2019-06-10__2019-07-02,2019/23/3,span-1-node-5,extra credited,1,0
+given_targets_enforced,stgb,2019-06-10__2019-07-02,2019/23/3,span-1-node-7,missing reviewed,0,4
+given_targets_enforced,stgb,2019-06-10__2019-07-02,2019/23/3,span-1-node-8,missing reviewed,0,3
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/45/2,span-1-node-3,extra credited,1,0
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/45/2,span-1-node-10,extra credited,1,0
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-21,extra credited,1,0
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-30,missing reviewed,0,1
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-37,missing reviewed,0,2
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-46,extra credited,1,0
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-62,missing reviewed,0,2
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-64,extra credited,2,0
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-76,extra credited,2,0
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-100,extra credited,2,0
+given_targets_enforced,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-110,missing reviewed,0,2
+given_targets_enforced,stgb,2021-01-01__2021-03-18,2021/10/3,span-1-node-4,extra credited,1,0
+given_targets_enforced,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-4,extra credited,2,0
+given_targets_enforced,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-12,missing reviewed,0,2
+given_targets_enforced,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-7,extra credited,1,0
+given_targets_enforced,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-10,extra credited,1,0
+given_targets_enforced,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-25,extra credited,1,0
+given_targets_enforced,stgb,2021-04-07__2021-07-01,2021/33/2,span-1-node-12,extra credited,2,0
+given_targets_enforced,stgb,2021-04-07__2021-07-01,2021/33/2,span-1-node-16,extra credited,1,0
+given_targets_enforced,stgb,2021-07-07__2021-10-05,2021/54/2,span-1-node-3,extra credited,1,0
+given_targets_enforced,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-11,extra credited,1,0
+given_targets_enforced,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-12,extra credited,1,0
+given_targets_enforced,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-21,missing reviewed,0,1
+given_targets_enforced,stgb,2022-05-11__2022-07-20,2022/25/2,span-1-node-4,missing reviewed,0,8
+given_targets_enforced,stgb,2022-08-01__2022-12-09,2022/48/2,span-1-node-9,extra credited,1,0
+given_targets_enforced,stgb,2022-08-01__2022-12-09,2022/48/2,span-1-node-10,extra credited,1,0
+given_targets_enforced,stgb,2024-02-01__2024-04-01,2024/109/1,span-1-node-4,extra credited,1,0

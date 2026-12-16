@@ -1,6 +1,6 @@
 [project]
 name = "mv-law-reviewer"
-version = "1.0.0"
+version = "2.0.0"
 description = "Anonymous reviewer reproduction for blind German-law amendment application."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -37,6 +37,10 @@ include = [
     "/configs",
     "/data",
     "/reference",
+    "/analysis",
+    "/results",
+    "/experiments",
+    "/docs",
     "/tests",
     "/scripts",
     "/uv.lock",
@@ -44,6 +48,7 @@ include = [
     "/.dockerignore",
     "/.gitignore",
     "/README.md",
+    "/CHANGELOG.md",
     "/LICENSE",
     "/DATA_LICENSE.md",
     "/THIRD_PARTY_NOTICES.md",

@@ -1,20 +1,11 @@
 from __future__ import annotations
 
-from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
 from mv_law.application.canonical import build_canonical_prepared_diff, from_xml_path
 from mv_law.application.canonical.scope_config import CanonicalApplicationScopeConfig
-from mv_law.consolidated.artifacts import PreparedConsolidatedDiff, build_prepared_diff
-from mv_law.consolidated.document import ConsolidatedLawDocument
-from mv_law.matcher_graph.application_provenance.models import ApplicationSourceUnit
-
-
-def path_metric_candidate_keys(source_unit: ApplicationSourceUnit) -> set[str]:
-    if source_unit.candidate_target_keys:
-        return set(source_unit.candidate_target_keys)
-    return set(source_unit.expected_target_keys)
+from mv_law.consolidated.artifacts import PreparedConsolidatedDiff
 
 
 def parse_diff_path(path: Path) -> tuple[str, str, str]:
@@ -24,22 +15,6 @@ def parse_diff_path(path: Path) -> tuple[str, str, str]:
         raise ValueError(f"diff path does not contain a window key: {path}")
     from_date, to_date = stem.split("__", 1)
     return law, from_date, to_date
-
-
-def resolve_target_key(*, diff_path: Path, suffix: str) -> str:
-    diff = PreparedConsolidatedDiff.model_validate_json(
-        diff_path.read_text(encoding="utf-8")
-    )
-    matches = [key for key in diff.changed_target_keys if key.endswith(suffix)]
-    if len(matches) != 1:
-        raise ValueError(
-            f"Expected exactly one target key ending with {suffix!r}, got {matches!r}"
-        )
-    return matches[0]
-
-
-def load_actual_diff(diff_path: str) -> dict[str, str]:
-    return prepared_diff_to_change_map(load_actual_prepared_diff(diff_path))
 
 
 def prepared_diff_to_change_map(diff: PreparedConsolidatedDiff) -> dict[str, str]:
@@ -131,42 +106,6 @@ def _reviewer_snapshot_paths(
     )
 
 
-def build_application_prepared_diff(
-    *,
-    law: str,
-    before: ConsolidatedLawDocument,
-    after: ConsolidatedLawDocument,
-    diff_map: dict[str, Any],
-) -> PreparedConsolidatedDiff:
-    return build_prepared_diff(
-        law=law,
-        previous=before.structure,
-        current=after.structure,
-        previous_structure_path="",
-        current_structure_path="",
-        diff_map=OrderedDict(diff_map.items()),
-    )
-
-
-def build_application_evidence_map(
-    *,
-    law: str,
-    before: ConsolidatedLawDocument,
-    after: ConsolidatedLawDocument,
-    diff_map: dict[str, Any],
-) -> dict[str, dict[str, Any]]:
-    diff = build_application_prepared_diff(
-        law=law,
-        before=before,
-        after=after,
-        diff_map=diff_map,
-    )
-    return {
-        key: evidence.model_dump(mode="json")
-        for key, evidence in diff.target_evidence.items()
-    }
-
-
 def diff_counts(diff: dict[Any, Any]) -> dict[str, int]:
     counts: dict[str, int] = {}
     for change in diff.values():
@@ -176,14 +115,9 @@ def diff_counts(diff: dict[Any, Any]) -> dict[str, int]:
 
 
 __all__ = [
-    "build_application_evidence_map",
-    "build_application_prepared_diff",
     "diff_counts",
-    "load_actual_diff",
     "load_actual_canonical_prepared_diff",
     "load_actual_prepared_diff",
     "parse_diff_path",
-    "path_metric_candidate_keys",
     "prepared_diff_to_change_map",
-    "resolve_target_key",
 ]

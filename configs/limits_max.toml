@@ -1,0 +1,19 @@
+# The pipeline with the largest output cap that the context window allows (reported runs: 16,384, in reflection 4,096):
+# every call may use the window of 262,144 tokens minus a bound of its prompt and a margin of 4,096 tokens, at most
+# 258,048 (profile limits_max in limits_max_endpoint.yaml). There is no time limit. No reported result uses this file.
+schema_version = "mv_law_reviewer_config_v1"
+jobs = 8
+plan_path_concurrency = 2
+response_protocol = "bounded_structured_16k_v1"
+scoring_protocol = "legacy_v6_batch_attribution"
+
+[paths]
+application_manifest = "../data/application.json"
+evaluation_manifest = "../data/evaluation.json"
+lag_manifest = "../data/lag.json"
+provider_profiles = "limits_max_endpoint.yaml"
+
+[[models]]
+alias = "qwen36"
+profile = "limits_max"
+weight = 1.0

@@ -59,13 +59,7 @@ def test_verify_claims_accepts_exact_deterministic_lag_claims() -> None:
     assert report["ok"] is True
     assert report["deterministic_temporal_lag"]["status"] == "verified"
     assert report["deterministic_temporal_lag"]["differences"] == []
-    historical = report["historical_application"]
-    assert historical["verification_status"] == (
-        "reference_not_verifiable_from_bundled_outputs"
-    )
-    assert historical["verification_attempted"] is False
-    assert historical["status_counts"]["applied"] == 1_359
-    assert historical["direct_targets"]["gold"] == 5_171
+    assert "historical_application" not in report
 
 
 def test_verify_claims_accepts_generated_bundled_lag_summary(
@@ -100,10 +94,6 @@ def test_verify_claims_fails_closed_when_one_law_bin_drifts() -> None:
             "actual": 222,
         }
     ]
-    assert report["historical_application"]["verification_status"] == (
-        "reference_not_verifiable_from_bundled_outputs"
-    )
-    assert report["historical_application"]["verification_attempted"] is False
 
 
 def test_verify_claims_fails_closed_when_per_law_exclusion_drifts() -> None:

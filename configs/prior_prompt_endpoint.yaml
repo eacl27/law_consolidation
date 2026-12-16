@@ -1,0 +1,54 @@
+# Profile of configs/prior_prompt.toml: the profile with the largest output cap that the context window allows
+# (limits_max in limits_max_endpoint.yaml: per call the window of 262,144 tokens minus the conservative bound of its
+# prompt and the safety margin of 4,096 tokens, at most 258,048) with the published sampling (NLLP 2025, Appendix B):
+# temperature 0.1, and otherwise the defaults of the OpenAI interface that they used (top_p 1, no top-k, no penalties;
+# set explicitly because vLLM would otherwise take the model's own sampling defaults). Requests of this baseline have
+# no response schema (free-text replies), so the schema settings below are not used. The endpoints come from the JSON
+# file named in MV_LAW_LOCAL_ENDPOINTS_FILE. No reported result uses this file.
+default_profile: prior_prompt_qwen36_fp8
+
+profiles:
+  prior_prompt_qwen36_fp8:
+    name: prior_prompt_qwen36_fp8
+    provider: openai_compatible
+    model: Qwen/Qwen3.6-35B-A3B-FP8
+    revision: 95a723d08a9490559dae23d0cff1d9466213d989
+    context_window: 262144
+    max_output_tokens: 258048
+    stage_max_output_tokens:
+      step1_plan: 258048
+      canonical_apply_rewrite: 258048
+      canonical_apply_rewrite_reflect: 258048
+    stage_service_timeout_seconds: {}
+    context_safety_margin: 4096
+    timeout_seconds: null
+    max_parallel_requests: 1
+    max_structured_repair_retries: 2
+    max_transport_retries: 2
+    retry_timeouts: true
+    allow_deployment_failover: false
+    routing_policy: available_sticky_v1
+    context_clamp_output_tokens: true
+    streaming_progress:
+      progress_interval_seconds: 15
+      stale_after_seconds: 120
+    api_key_env: MV_LAW_LOCAL_API_KEY
+    structured_output: json_schema
+    schema_string_bounds: validated_after_parsing
+    request_params:
+      temperature: 0.1
+      top_p: 1.0
+      max_tokens: 258048
+      seed: 0
+      extra_body:
+        top_k: -1
+        min_p: 0.0
+        repetition_penalty: 1.0
+        presence_penalty: 0.0
+        frequency_penalty: 0.0
+        chat_template_kwargs:
+          enable_thinking: false
+    deployments:
+      - name: placeholder
+        api_base: http://endpoint.invalid/v1
+        runtime_condition: placeholder_replaced_at_runtime

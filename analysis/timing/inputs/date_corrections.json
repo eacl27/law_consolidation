@@ -1,0 +1,150 @@
+{
+ "description": "Effective-date corrections for reviewed units of the MV-Law cohort: 37 initial date corrections verified against commencement articles plus 18 further Federal Law Gazette commencement corrections (16 Income Tax Act omnibus units confirmed by both annotators and 2 postponed Criminal Code units), 55 units in total. Applied on top of data/lag.json without modifying the artifact.",
+ "corrections": [
+  {
+   "law": "stgb",
+   "document_id": "2021/13/2",
+   "unit_ids": "ALL",
+   "gold_date": "2021-04-03",
+   "source": "Art. 10 Gesetz zur Bekaempfung des Rechtsextremismus und der Hasskriminalitaet, BGBl. I 2021 S. 441"
+  },
+  {
+   "law": "estg",
+   "document_id": "2019/48/1",
+   "unit_ids": [
+    "span-1-node-36",
+    "span-1-node-42",
+    "span-1-node-46",
+    "span-1-node-51",
+    "span-1-node-53"
+   ],
+   "gold_date": "2019-12-18",
+   "source": "Art. 1 of the Act of 12 Dec 2019, BGBl. I S. 2451, in force the day after promulgation (buzer.de lists for §§ 50, 91 EStG)"
+  },
+  {
+   "law": "estg",
+   "document_id": "2022/51/1",
+   "unit_ids": [
+    "span-1-node-50"
+   ],
+   "gold_date": "2022-12-21",
+   "source": "Art. 1 JStG 2022, BGBl. I S. 2294 (buzer.de list for § 45b EStG)"
+  },
+  {
+   "law": "estg",
+   "document_id": "2022/51/1",
+   "unit_ids": [
+    "span-6-node-11",
+    "span-6-node-17"
+   ],
+   "gold_date": "2024-01-01",
+   "source": "Art. 6 JStG 2022 (buzer.de lists for §§ 90, 91 EStG)"
+  },
+  {
+   "law": "hgb",
+   "document_id": "2021/30/2",
+   "unit_ids": [
+    "span-1-node-65"
+   ],
+   "gold_date": "2021-07-01",
+   "source": "Art. 11 FISG, BGBl. I 2021 S. 1534 (buzer.de list for § 340k HGB)"
+  },
+  {
+   "law": "estg",
+   "document_id": "2019/48/1",
+   "unit_ids": [
+    "span-1-node-27"
+   ],
+   "gold_date": "2019-12-18",
+   "source": "Art. 1 of the Act of 12 Dec 2019, BGBl. I S. 2451, in force 18.12.2019 (buzer.de list for § 40 EStG; 31.03.2020 appears nowhere)"
+  },
+  {
+   "law": "estg",
+   "document_id": "2020/65/1",
+   "unit_ids": [
+    "span-1-node-33",
+    "span-1-node-34",
+    "span-1-node-37"
+   ],
+   "gold_date": "2020-12-29",
+   "source": "Art. 1 JStG 2020, BGBl. I S. 3096, in force the day after promulgation (buzer.de lists for §§ 42b, 44, 45a EStG; § 52 Abs. 44a EStG)"
+  },
+  {
+   "law": "estg",
+   "document_id": "2022/51/1",
+   "unit_ids": [
+    "span-1-node-53",
+    "span-1-node-54"
+   ],
+   "gold_date": "2022-12-21",
+   "source": "Art. 1 JStG 2022, BGBl. I S. 2294, item 18 (buzer.de list for § 49 EStG)"
+  },
+  {
+   "law": "bgb",
+   "document_id": "2021/21/2",
+   "unit_ids": [
+    "span-1-node-5"
+   ],
+   "gold_date": "2022-07-01",
+   "source": "dejure.org § 240a BGB: 'in Kraft getreten am 01.07.2022', both amending acts (BGBl. I 2021 S. 882 and BGBl. I 2022 S. 959) listed with entry into force 01.07.2022; the 2022 act brought the provision into force before the reform's general date 01.01.2023"
+  },
+  {
+   "law": "estg",
+   "document_id": "2019/48/1",
+   "unit_ids": [
+    "span-1-node-23"
+   ],
+   "gold_date": "2019-12-18",
+   "source": "Art. 1 Nr. 15 and Art. 39 Abs. 1 of the Act of 12 Dec 2019, BGBl. I S. 2451 (in force the day after promulgation)"
+  },
+  {
+   "law": "estg",
+   "document_id": "2020/65/1",
+   "unit_ids": [
+    "span-1-node-19",
+    "span-1-node-31",
+    "span-1-node-44",
+    "span-1-node-45",
+    "span-1-node-47",
+    "span-1-node-49",
+    "span-1-node-50",
+    "span-1-node-53",
+    "span-1-node-54",
+    "span-1-node-55",
+    "span-1-node-56"
+   ],
+   "gold_date": "2020-12-29",
+   "source": "Art. 1 Nr. 6b, 12, 18b-j and Art. 50 Abs. 1 JStG 2020, BGBl. I S. 3096 (in force the day after promulgation)"
+  },
+  {
+   "law": "estg",
+   "document_id": "2022/51/1",
+   "unit_ids": [
+    "span-1-node-23",
+    "span-1-node-27",
+    "span-1-node-28"
+   ],
+   "gold_date": "2022-12-21",
+   "source": "Art. 1 Nr. 9, 12a, 12b and Art. 43 Abs. 1 JStG 2022, BGBl. I S. 2294 (in force the day after promulgation)"
+  },
+  {
+   "law": "estg",
+   "document_id": "2024/387/1",
+   "unit_ids": [
+    "span-4-node-21"
+   ],
+   "gold_date": "2025-01-01",
+   "source": "Art. 4 Nr. 12 and Art. 56 Abs. 7 JStG 2024, BGBl. 2024 I Nr. 387"
+  },
+  {
+   "law": "stgb",
+   "document_id": "2023/203/1",
+   "unit_ids": [
+    "span-1-node-5",
+    "span-1-node-6"
+   ],
+   "gold_date": "2024-02-01",
+   "source": "Art. 1 Nr. 3a, 3b BGBl. 2023 I Nr. 203 as amended before entry into force by BGBl. 2023 I Nr. 218 Art. 3 Nr. 2"
+  }
+ ]
+}

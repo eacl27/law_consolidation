@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from typing import Protocol
 
 from lxml import etree
 
@@ -11,14 +10,6 @@ from mv_law.consolidated.toc.normalization import (
     normalize_text,
     parse_toc_label,
 )
-
-
-class TocParser(Protocol):
-    parser_name: str
-
-    def matches(self, norm: etree._Element, tree: etree._ElementTree) -> bool: ...
-
-    def parse(self, norm: etree._Element, tree: etree._ElementTree) -> list[ParsedTocNode]: ...
 
 
 def _node_text(element: etree._Element) -> str:

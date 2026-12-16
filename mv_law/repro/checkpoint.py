@@ -8,7 +8,7 @@ import shutil
 import tempfile
 import uuid
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -58,8 +58,25 @@ async def run_checkpointed_application(
     jobs: int,
     plan_path_concurrency: int,
     lock_already_held: bool = False,
+    executor: str = "staged_llm",
+    dependency_planner: bool = True,
+    direct_edit_max_characters: int | None = None,
+    given_targets_check: str = "off",
+    record_transaction_changes: bool = False,
+    plan_runner: Any | None = None,
+    run_notes: Callable[[], Mapping[str, Any]] | None = None,
+    oracle_targets: Mapping[tuple[str, str, str, str | None, str], list[str]]
+    | None = None,
 ) -> RunSeal:
-    """Run under an exclusive output lock and discard uncommitted staging."""
+    """Run under an exclusive output lock and discard uncommitted staging.
+
+    ``oracle_targets`` (reviewed target keys per unit) switches the run to the
+    supplied-targets condition; the seal then says so.
+
+    ``plan_runner`` answers the planning requests in place of the model runner
+    (plans reused from a sealed donor run). ``run_notes`` is written as
+    ``run_notes.json`` right before the seal, which then covers it.
+    """
 
     resolved_output = output_dir.resolve()
 
@@ -74,6 +91,14 @@ async def run_checkpointed_application(
                 input_closure_sha256=input_closure_sha256,
                 jobs=jobs,
                 plan_path_concurrency=plan_path_concurrency,
+                executor=executor,
+                dependency_planner=dependency_planner,
+                direct_edit_max_characters=direct_edit_max_characters,
+                given_targets_check=given_targets_check,
+                record_transaction_changes=record_transaction_changes,
+                plan_runner=plan_runner,
+                run_notes=run_notes,
+                oracle_targets=oracle_targets,
             )
         except BaseException as primary_error:
             try:
@@ -101,7 +126,44 @@ async def _run_checkpointed_application_locked(
     input_closure_sha256: str,
     jobs: int,
     plan_path_concurrency: int,
+    executor: str = "staged_llm",
+    dependency_planner: bool = True,
+    direct_edit_max_characters: int | None = None,
+    given_targets_check: str = "off",
+    record_transaction_changes: bool = False,
+    plan_runner: Any | None = None,
+    run_notes: Callable[[], Mapping[str, Any]] | None = None,
+    oracle_targets: Mapping[tuple[str, str, str, str | None, str], list[str]]
+    | None = None,
 ) -> RunSeal:
+    if executor not in {
+        "staged_llm",
+        "rule_applier",
+        "direct_edit",
+        "prior_prompt",
+        "closed_book",
+    }:
+        raise ValueError(f"unknown executor: {executor!r}")
+    if executor in {"direct_edit", "prior_prompt", "closed_book"} and (
+        dependency_planner or plan_runner is not None or oracle_targets is not None
+    ):
+        raise ValueError(
+            "the direct-editing baseline runs blind, without the dependency "
+            "planner and without donor plans"
+        )
+    if direct_edit_max_characters is not None and executor not in {
+        "direct_edit",
+        "closed_book",
+    }:
+        raise ValueError(
+            "direct_edit_max_characters is used with the direct-editing baseline only"
+        )
+    if given_targets_check not in {"off", "record", "enforce"}:
+        raise ValueError(f"unknown given_targets_check: {given_targets_check!r}")
+    if given_targets_check != "off" and oracle_targets is None:
+        raise ValueError(
+            "given_targets_check needs the supplied-targets condition"
+        )
     if jobs < 1:
         raise ValueError("jobs must be positive")
     if plan_path_concurrency < 1:
@@ -179,46 +241,42 @@ async def _run_checkpointed_application_locked(
             item.window_key,
         )
     )
-    queue: asyncio.Queue[WindowAssignment | None] = asyncio.Queue()
-    for assignment in pending:
-        queue.put_nowait(assignment)
-    for _ in range(min(jobs, max(1, len(pending)))):
-        queue.put_nowait(None)
-
-    failures: dict[str, BaseException] = {}
-    completion_lock = asyncio.Lock()
+    # All assignments are known up front. Each event-loop worker takes its
+    # next window synchronously, before yielding to another worker.
+    pending_windows = iter(pending)
+    failed: set[str] = set()
 
     async def worker() -> None:
-        while True:
-            assignment = await queue.get()
+        for assignment in pending_windows:
+            window = window_by_key[assignment.window_key]
             try:
-                if assignment is None:
-                    return
-                window = window_by_key[assignment.window_key]
-                try:
-                    await _run_one_window(
-                        manifest_path=manifest_path,
-                        output_dir=output_dir,
-                        window=window,
-                        assignment=assignment,
-                        assignment_sha256=assignments.assignment_sha256,
-                        contract_sha256=contract_sha256,
-                        runner=journaled[assignment.model_alias],
-                        plan_path_concurrency=plan_path_concurrency,
-                    )
-                except Exception as exc:
-                    failures[assignment.window_key] = exc
-                    _record_window_failure(
-                        output_dir=output_dir,
-                        assignment=assignment,
-                        contract_sha256=contract_sha256,
-                        error=exc,
-                    )
-                else:
-                    async with completion_lock:
-                        completed.add(assignment.window_key)
-            finally:
-                queue.task_done()
+                await _run_one_window(
+                    manifest_path=manifest_path,
+                    output_dir=output_dir,
+                    window=window,
+                    assignment=assignment,
+                    assignment_sha256=assignments.assignment_sha256,
+                    contract_sha256=contract_sha256,
+                    runner=journaled[assignment.model_alias],
+                    plan_path_concurrency=plan_path_concurrency,
+                    executor=executor,
+                    dependency_planner=dependency_planner,
+                    direct_edit_max_characters=direct_edit_max_characters,
+                    given_targets_check=given_targets_check,
+                    record_transaction_changes=record_transaction_changes,
+                    plan_runner=plan_runner,
+                    oracle_targets=oracle_targets,
+                )
+            except Exception as exc:
+                failed.add(assignment.window_key)
+                _record_window_failure(
+                    output_dir=output_dir,
+                    assignment=assignment,
+                    contract_sha256=contract_sha256,
+                    error=exc,
+                )
+            else:
+                completed.add(assignment.window_key)
 
     if pending:
         workers = [
@@ -226,7 +284,6 @@ async def _run_checkpointed_application_locked(
             for _ in range(min(jobs, len(pending)))
         ]
         try:
-            await queue.join()
             await asyncio.gather(*workers)
         finally:
             for task in workers:
@@ -238,10 +295,12 @@ async def _run_checkpointed_application_locked(
         raise IncompleteApplicationRun(
             completed=len(completed),
             total=len(assignments.assignments),
-            failed=len(failures),
+            failed=len(failed),
         )
 
     _finalize_runner_telemetry(runners, run_status="complete")
+    if run_notes is not None:
+        _atomic_write_json(output_dir / "run_notes.json", dict(run_notes()))
     reports = _write_combined_reports(
         output_dir=output_dir,
         assignments=assignments,
@@ -258,6 +317,9 @@ async def _run_checkpointed_application_locked(
         run_contract_sha256=contract_sha256,
         llm_profile=profile_label,
         reports=reports,
+        information_condition=(
+            "blind" if oracle_targets is None else "oracle_targets"
+        ),
     )
 
 
@@ -271,6 +333,14 @@ async def _run_one_window(
     contract_sha256: str,
     runner: StructuredLLM,
     plan_path_concurrency: int,
+    executor: str = "staged_llm",
+    dependency_planner: bool = True,
+    direct_edit_max_characters: int | None = None,
+    given_targets_check: str = "off",
+    record_transaction_changes: bool = False,
+    plan_runner: Any | None = None,
+    oracle_targets: Mapping[tuple[str, str, str, str | None, str], list[str]]
+    | None = None,
 ) -> None:
     final_root = _checkpoint_root(output_dir, assignment)
     if final_root.exists():
@@ -287,14 +357,79 @@ async def _run_one_window(
     staging_root = staging_parent / f"{assignment.window_key}.{uuid.uuid4().hex}"
     staging_root.mkdir()
     try:
-        planner = ApplicationStep1Planner(
-            runner=runner,
-            request_namespace=assignment.window_key,
-        )
-        materializer = CanonicalLLMMaterializer(
-            runner=runner,
-            request_namespace=assignment.window_key,
-        )
+        rule_book = None
+        direct_book = None
+        prior_book = None
+        if executor == "prior_prompt":
+            # Direct editing with the published prompts of the closest related work:
+            # the same runner, sections, traces and validation; whole sections as
+            # LotI XML and free-text replies.
+            from mv_law.baselines.direct_edit import DirectBook
+            from mv_law.baselines.prior_prompt import (
+                PriorPromptMaterializer,
+                PriorPromptStep1Planner,
+                PriorXmlSource,
+            )
+
+            prior_book = DirectBook()
+            prior_source = PriorXmlSource()
+            planner = PriorPromptStep1Planner(book=prior_book, source=prior_source)
+            materializer = PriorPromptMaterializer(
+                runner=runner,
+                source=prior_source,
+                request_namespace=assignment.window_key,
+            )
+        elif executor in {"direct_edit", "closed_book"}:
+            # Same runner, traces and validation; no planning request, one
+            # rewrite request per affected section, no reflection. The memory
+            # control takes the sections of direct editing and does not show
+            # the amendment text.
+            from mv_law.baselines.direct_edit import (
+                DirectBook,
+                DirectMaterializer,
+                DirectStep1Planner,
+            )
+
+            direct_book = DirectBook()
+            planner = DirectStep1Planner(
+                book=direct_book,
+                max_characters=direct_edit_max_characters,
+            )
+            materializer_type = DirectMaterializer
+            if executor == "closed_book":
+                from mv_law.baselines.closed_book import ClosedBookMaterializer
+
+                materializer_type = ClosedBookMaterializer
+            materializer = materializer_type(
+                runner=runner,
+                request_namespace=assignment.window_key,
+                max_characters=direct_edit_max_characters,
+            )
+        elif executor == "rule_applier":
+            # Same runner, traces and validation; the two model stages are
+            # replaced by rules and ``runner`` is never called.
+            from mv_law.baselines.rule_applier import (
+                RuleBook,
+                RuleMaterializer,
+                RuleStep1Planner,
+            )
+
+            rule_book = RuleBook()
+            planner = RuleStep1Planner(book=rule_book)
+            materializer = RuleMaterializer(
+                book=rule_book,
+                request_namespace=assignment.window_key,
+            )
+        else:
+            planner = ApplicationStep1Planner(
+                runner=runner if plan_runner is None else plan_runner,
+                request_namespace=assignment.window_key,
+                oracle_targets=oracle_targets is not None,
+            )
+            materializer = CanonicalLLMMaterializer(
+                runner=runner,
+                request_namespace=assignment.window_key,
+            )
         report = await _run_blind_law(
             law=window.law.lower(),
             windows=[window],
@@ -303,7 +438,48 @@ async def _run_one_window(
             step1_planner=planner,
             materializer=materializer,
             plan_path_concurrency=plan_path_concurrency,
+            dependency_planner=dependency_planner,
+            oracle_targets=oracle_targets,
+            given_targets_check=given_targets_check,
+            record_transaction_changes=record_transaction_changes,
         )
+        if rule_book is not None:
+            _atomic_write_json(
+                staging_root / "rule_baseline_decisions.json",
+                {
+                    "schema_version": "mv_law_rule_baseline_decisions_v1",
+                    "window_key": assignment.window_key,
+                    "units": rule_book.decisions,
+                },
+            )
+        if prior_book is not None:
+            from mv_law.baselines.prior_prompt import PRIOR_PROMPT_VERSION
+
+            _atomic_write_json(
+                staging_root / "prior_prompt_decisions.json",
+                {
+                    "schema_version": "mv_law_prior_prompt_decisions_v1",
+                    "baseline": PRIOR_PROMPT_VERSION,
+                    "window_key": assignment.window_key,
+                    "units": prior_book.decisions,
+                },
+            )
+        if direct_book is not None:
+            _atomic_write_json(
+                staging_root / "direct_edit_decisions.json",
+                {
+                    "schema_version": "mv_law_direct_edit_decisions_v1",
+                    "window_key": assignment.window_key,
+                    "units": direct_book.decisions,
+                    # Recorded only when the run sets its own bound, so the
+                    # record of a run with the shared bound keeps its bytes.
+                    **(
+                        {}
+                        if direct_edit_max_characters is None
+                        else {"max_characters": direct_edit_max_characters}
+                    ),
+                },
+            )
         artifacts = _artifact_hashes(staging_root, excluded={"completion.json"})
         marker = {
             "schema_version": _WINDOW_COMPLETION_SCHEMA,
@@ -583,10 +759,11 @@ def _write_application_seal(
     run_contract_sha256: str,
     llm_profile: str,
     reports: Mapping[str, Path],
+    information_condition: str = "blind",
 ) -> RunSeal:
     artifacts = _artifact_hashes(output_dir, excluded={"run_seal.json"})
     seal = RunSeal(
-        information_condition="blind",
+        information_condition=information_condition,
         llm_profile=llm_profile,
         input_manifest_sha256=sha256_file(input_manifest_path),
         input_closure_sha256=input_closure_sha256,

@@ -89,18 +89,6 @@ class VisibleTargetPath(BaseModel):
             return None
         return VisibleTargetPath(segments=self.segments[:-1])
 
-    def without_virtual_segments(
-        self,
-        virtual_types: set[VisibleTargetSegmentType],
-    ) -> tuple["VisibleTargetPath", list[VisibleTargetSegment]]:
-        kept: list[VisibleTargetSegment] = []
-        virtual: list[VisibleTargetSegment] = []
-        for segment in self.segments:
-            if segment.type in virtual_types:
-                virtual.append(segment)
-                continue
-            kept.append(segment)
-        return VisibleTargetPath(segments=kept or self.segments[:1]), virtual
 
     def render(self) -> str:
         return " / ".join(segment.render() for segment in self.segments)
@@ -127,20 +115,3 @@ _VISIBLE_TO_LAW_TYPE: dict[VisibleTargetSegmentType, LawStructureType] = {
 }
 
 
-def is_chapter_like(segment_type: VisibleTargetSegmentType) -> bool:
-    return segment_type in {
-        VisibleTargetSegmentType.BUCH,
-        VisibleTargetSegmentType.ABSCHNITT,
-        VisibleTargetSegmentType.UNTERABSCHNITT,
-        VisibleTargetSegmentType.TITEL,
-        VisibleTargetSegmentType.UNTERTITEL,
-        VisibleTargetSegmentType.KAPITEL,
-    }
-
-
-def visible_segment_to_law_type(segment_type: VisibleTargetSegmentType) -> LawStructureType:
-    if is_chapter_like(segment_type):
-        return LawStructureType.CHAPTER
-    if segment_type == VisibleTargetSegmentType.ANLAGE:
-        return LawStructureType.PARAGRAPH
-    return _VISIBLE_TO_LAW_TYPE[segment_type]

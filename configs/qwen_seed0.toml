@@ -1,0 +1,18 @@
+# The pipeline of Sections 5.2 and 5.3: Qwen3.6-35B-A3B, seed 0, no time limit, 16,384 output tokens per planning or
+# rewriting call and 4,096 per reflection call. Every other condition is compared with this run.
+schema_version = "mv_law_reviewer_config_v1"
+jobs = 8
+plan_path_concurrency = 2
+response_protocol = "bounded_structured_16k_v1"
+scoring_protocol = "legacy_v6_batch_attribution"
+
+[paths]
+application_manifest = "../data/application.json"
+evaluation_manifest = "../data/evaluation.json"
+lag_manifest = "../data/lag.json"
+provider_profiles = "local_endpoint.yaml"
+
+[[models]]
+alias = "qwen36"
+profile = "local_qwen36_fp8_bounded_tokens"
+weight = 1.0

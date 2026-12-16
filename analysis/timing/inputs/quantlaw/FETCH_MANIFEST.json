@@ -1,0 +1,81 @@
+{
+ "failed": {
+  "LICENSE_data-branch": {
+   "error": "HTTP 404",
+   "requested_at_utc": "2026-11-10T14:37:35+00:00",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/data/LICENSE"
+  },
+  "LICENSE_data-branch.md": {
+   "error": "HTTP 404",
+   "requested_at_utc": "2026-11-10T14:37:36+00:00",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/data/LICENSE.md"
+  },
+  "LICENSE_data-branch.txt": {
+   "error": "HTTP 404",
+   "requested_at_utc": "2026-11-10T14:37:36+00:00",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/data/LICENSE.txt"
+  },
+  "LICENSE_default-branch": {
+   "error": "HTTP 404",
+   "requested_at_utc": "2026-11-10T14:37:34+00:00",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/HEAD/LICENSE"
+  },
+  "LICENSE_default-branch.md": {
+   "error": "HTTP 404",
+   "requested_at_utc": "2026-11-10T14:37:34+00:00",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/HEAD/LICENSE.md"
+  }
+ },
+ "files": {
+  "LICENSE_default-branch.txt": {
+   "bytes": 1513,
+   "etag": "\"d683e10358fe2f5fa9ec95b07e65c8b6ec62fed8e32595bf5504a24890b5550d\"",
+   "fetched_at_utc": "2026-11-10T14:37:35+00:00",
+   "http_status": 200,
+   "last_modified": null,
+   "sha256": "2521a85d22c30cf56189e6c2daf0055e7d4b73f2954255b84562a5996eefb834",
+   "source_date_header": "Tue, 10 Nov 2026 14:37:35 GMT",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/HEAD/LICENSE.txt"
+  },
+  "README_data-branch.md": {
+   "bytes": 0,
+   "etag": "\"aae1d56222a9cafc63743594c537cd2e698c0090a4e3f7d75bd425ddd0a66100\"",
+   "fetched_at_utc": "2026-11-10T14:37:35+00:00",
+   "http_status": 200,
+   "last_modified": null,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "source_date_header": "Tue, 10 Nov 2026 14:37:35 GMT",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/data/README.md"
+  },
+  "README_default-branch.md": {
+   "bytes": 2876,
+   "etag": "\"bc893942af64c6d22961648804086d0a3f72c54a302262bccedcc5dd73c739f6\"",
+   "fetched_at_utc": "2026-11-10T14:37:34+00:00",
+   "http_status": 200,
+   "last_modified": null,
+   "sha256": "dbf32da5d3f4e4eb416348189c067e6441d29ebb77d2e071acf8813a4cf0ff7c",
+   "source_date_header": "Tue, 10 Nov 2026 14:37:34 GMT",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/HEAD/README.md"
+  },
+  "log.md": {
+   "bytes": 47388,
+   "etag": "\"5c7ce6aa3efd98043f7f7f9f4498682b8a9d03811032328a41d0c4e0b37ea1ed\"",
+   "fetched_at_utc": "2026-11-10T14:37:33+00:00",
+   "http_status": 200,
+   "last_modified": null,
+   "sha256": "9b4e7f4e438f7fe651cf3cf1a28676b0a48984c1ea8eef9db90978da642b9824",
+   "source_date_header": "Tue, 10 Nov 2026 14:37:33 GMT",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/data/data/log.md"
+  },
+  "not_found.txt": {
+   "bytes": 0,
+   "etag": "\"aae1d56222a9cafc63743594c537cd2e698c0090a4e3f7d75bd425ddd0a66100\"",
+   "fetched_at_utc": "2026-11-10T14:37:33+00:00",
+   "http_status": 200,
+   "last_modified": null,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "source_date_header": "Tue, 10 Nov 2026 14:37:34 GMT",
+   "url": "https://raw.githubusercontent.com/QuantLaw/gesetze-im-internet/data/data/not_found.txt"
+  }
+ }
+}

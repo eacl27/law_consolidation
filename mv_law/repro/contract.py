@@ -14,6 +14,36 @@ import mv_law
 from mv_law.repro.io import sha256_file
 from mv_law.repro.routing import WindowAssignmentManifest
 
+# Hash closures of the package source.
+#
+# The application closure is every protocol file that can influence what the
+# blind application stage writes. The run contract binds it file by file
+# (``protocol_files_sha256``), and the application seal binds the run contract.
+#
+# The scoring closure is the code that runs only after the seal. Its hash is
+# recorded in every score output instead of the run contract, so a later
+# scorer fix leaves a sealed run scorable.
+#
+# Membership follows the import graph, not the file name: a module that the
+# application path imports belongs to the application closure. Every protocol
+# file is therefore in the application closure unless it is one of the modules
+# listed below or lies in the package reserved for later post-seal modules.
+# ``tests/test_hash_closures.py`` derives both sets from the real import graph
+# and fails when the application path loads a scoring-closure module.
+#
+# This file is itself in the application closure: editing the list makes
+# every run that was sealed earlier unscorable. A post-seal module that is
+# added after runs are sealed therefore goes into the reserved package.
+_PROTOCOL_FILE_SUFFIXES = frozenset({".py", ".j2", ".yaml"})
+SCORING_CLOSURE_FILES = frozenset(
+    {
+        "matcher_graph/application_provenance/application_metrics.py",
+        "repro/lag.py",
+        "repro/scoring.py",
+    }
+)
+SCORING_CLOSURE_PACKAGE = "repro/post_seal/"
+
 
 class RunContract(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -22,7 +52,7 @@ class RunContract(BaseModel):
         "mv_law_reviewer_run_contract_v1"
     )
     run_mode: Literal["homogeneous", "mixed_models"]
-    information_condition: Literal["blind"] = "blind"
+    information_condition: Literal["blind", "oracle_targets"] = "blind"
     response_protocol: Literal["bounded_structured_16k_v1"]
     scoring_protocol: Literal["legacy_v6_batch_attribution"]
     application_manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -59,13 +89,14 @@ def build_run_contract(
     scoring_protocol: str,
     jobs: int,
     plan_path_concurrency: int,
+    information_condition: str = "blind",
 ) -> RunContract:
     payload = {
         "schema_version": "mv_law_reviewer_run_contract_v1",
         "run_mode": (
             "homogeneous" if len(assignments.models) == 1 else "mixed_models"
         ),
-        "information_condition": "blind",
+        "information_condition": information_condition,
         "response_protocol": response_protocol,
         "scoring_protocol": scoring_protocol,
         "application_manifest_sha256": sha256_file(application_manifest_path),
@@ -76,7 +107,7 @@ def build_run_contract(
         "provider_locks": {
             alias: dict(lock) for alias, lock in sorted(provider_locks.items())
         },
-        "protocol_files_sha256": protocol_file_hashes(),
+        "protocol_files_sha256": application_closure_file_hashes(),
         "runtime_files_sha256": runtime_file_hashes(reviewer_config_path),
         "jobs": jobs,
         "plan_path_concurrency": plan_path_concurrency,
@@ -148,18 +179,57 @@ def load_run_contract(path: Path) -> RunContract:
     return RunContract.model_validate_json(path.read_text(encoding="utf-8"))
 
 
+def _package_root() -> Path:
+    return Path(mv_law.__file__).resolve().parent
+
+
 def protocol_file_hashes() -> dict[str, str]:
-    package_root = Path(mv_law.__file__).resolve().parent
-    included_suffixes = {".py", ".j2", ".yaml"}
+    """Hash every protocol file of the package, in both closures."""
+
+    package_root = _package_root()
     hashes: dict[str, str] = {}
     for path in sorted(package_root.rglob("*")):
         if (
             path.is_file()
-            and path.suffix in included_suffixes
+            and path.suffix in _PROTOCOL_FILE_SUFFIXES
             and "__pycache__" not in path.parts
         ):
             hashes[path.relative_to(package_root).as_posix()] = sha256_file(path)
     return hashes
+
+
+def is_scoring_closure_file(relative_path: str) -> bool:
+    """Say whether a package-relative protocol file runs only after the seal."""
+
+    return relative_path in SCORING_CLOSURE_FILES or relative_path.startswith(
+        SCORING_CLOSURE_PACKAGE
+    )
+
+
+def application_closure_file_hashes() -> dict[str, str]:
+    """Hash the files that the run contract and the application seal bind."""
+
+    return {
+        relative_path: digest
+        for relative_path, digest in protocol_file_hashes().items()
+        if not is_scoring_closure_file(relative_path)
+    }
+
+
+def scoring_closure_file_hashes() -> dict[str, str]:
+    """Hash the files that run only after the application seal."""
+
+    return {
+        relative_path: digest
+        for relative_path, digest in protocol_file_hashes().items()
+        if is_scoring_closure_file(relative_path)
+    }
+
+
+def scoring_closure_sha256() -> str:
+    """Return the one digest that score outputs record for the scorer."""
+
+    return canonical_sha256(scoring_closure_file_hashes())
 
 
 def runtime_file_hashes(reviewer_config_path: Path) -> dict[str, str]:
@@ -190,11 +260,17 @@ def canonical_sha256(payload: Any) -> str:
 
 
 __all__ = [
+    "SCORING_CLOSURE_FILES",
+    "SCORING_CLOSURE_PACKAGE",
     "RunContract",
+    "application_closure_file_hashes",
     "build_run_contract",
     "canonical_sha256",
     "initialize_or_verify_run_contract",
+    "is_scoring_closure_file",
     "load_run_contract",
     "protocol_file_hashes",
     "runtime_file_hashes",
+    "scoring_closure_file_hashes",
+    "scoring_closure_sha256",
 ]

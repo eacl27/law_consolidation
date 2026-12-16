@@ -90,4 +90,6 @@ Künstliche Beispiele:
 - `Der Wortlaut wird Absatz 1 und in Satz 1 wird das Wort "wird" durch das Wort "werden" ersetzt.`
   -> zuerst `recast` von `Paragraph:<P>` nach `Paragraph:<P>/Absatz:1`, `scope=container`; danach `update` auf `Paragraph:<P>/Absatz:1/Satz:1`
 
-Gib ausschließlich das strukturierte Output-Schema zurück. Kein Markdown, kein Fließtext außerhalb des Schemas.
+{% if oracle_targets %}Zusatz für diesen Lauf: `target_context.reviewed_target_keys` nennt die geprüften Zielknoten dieser Änderungseinheit im späteren Stand des Gesetzes (interne Schlüssel mit vollem Pfad). Plane genau die Operationen, die diese Knoten ändern, anlegen oder entfernen, und keine Operation auf andere Knoten. Deine Zielschlüssel bleiben im oben beschriebenen kompakten Format.
+
+{% endif %}Gib ausschließlich das strukturierte Output-Schema zurück. Kein Markdown, kein Fließtext außerhalb des Schemas.

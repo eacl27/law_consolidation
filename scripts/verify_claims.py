@@ -14,7 +14,6 @@ from mv_law.repro.lag import verify_lag_result
 _REFERENCE_SCHEMA = "mv_law_paper_claim_reference_v1"
 _REPORT_SCHEMA = "mv_law_paper_claim_verification_v1"
 _VERIFIABLE = "verifiable_from_bundled_inputs"
-_NOT_VERIFIABLE = "reference_not_verifiable_from_bundled_outputs"
 _BIN_ORDER = (
     "before_effective_date",
     "same_day",
@@ -92,7 +91,7 @@ def _expect_nonnegative_integer(value: Any, path: str) -> int:
 
 def _validate_reference(
     reference: dict[str, Any],
-) -> tuple[dict[str, Any], dict[str, Any]]:
+) -> dict[str, Any]:
     if reference.get("schema_version") != _REFERENCE_SCHEMA:
         raise ValueError(
             "reference schema_version must be "
@@ -102,21 +101,9 @@ def _validate_reference(
         reference.get("deterministic_temporal_lag"),
         "deterministic_temporal_lag",
     )
-    historical = _expect_mapping(
-        reference.get("historical_application"),
-        "historical_application",
-    )
     if deterministic.get("verification_status") != _VERIFIABLE:
         raise ValueError(
             f"deterministic_temporal_lag.verification_status must be {_VERIFIABLE!r}"
-        )
-    if historical.get("verification_status") != _NOT_VERIFIABLE:
-        raise ValueError(
-            f"historical_application.verification_status must be {_NOT_VERIFIABLE!r}"
-        )
-    if historical.get("protocol") != "historical_mixed_protocol":
-        raise ValueError(
-            "historical_application.protocol must be 'historical_mixed_protocol'"
         )
 
     counts = _expect_mapping(
@@ -210,7 +197,7 @@ def _validate_reference(
             )
     if sum(all_laws.values()) != comparable_count:
         raise ValueError("reference bin totals do not match comparable_case_count")
-    return deterministic, historical
+    return deterministic
 
 
 def verify_claims(
@@ -218,7 +205,7 @@ def verify_claims(
     reference: dict[str, Any],
     lag_summary: dict[str, Any],
 ) -> dict[str, Any]:
-    deterministic, historical = _validate_reference(reference)
+    deterministic = _validate_reference(reference)
     differences: list[dict[str, Any]] = []
 
     _compare(
@@ -276,11 +263,6 @@ def verify_claims(
             ],
             "differences": differences,
         },
-        "historical_application": {
-            **historical,
-            "verification_status": _NOT_VERIFIABLE,
-            "verification_attempted": False,
-        },
     }
 
 
@@ -297,10 +279,6 @@ def _failure_report(
             "status": "verification_error",
             "verification_status": _VERIFIABLE,
             "differences": [],
-        },
-        "historical_application": {
-            "verification_status": _NOT_VERIFIABLE,
-            "verification_attempted": False,
         },
         "lag_artifact_integrity": {
             "status": integrity_status,

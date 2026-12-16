@@ -215,7 +215,7 @@ class RunSeal(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_version: Literal["mv_law_run_seal_v1"] = "mv_law_run_seal_v1"
-    information_condition: Literal["blind"]
+    information_condition: Literal["blind", "oracle_targets"]
     llm_profile: str = Field(min_length=1)
     input_manifest_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     input_closure_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")

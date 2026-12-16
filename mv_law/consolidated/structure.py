@@ -165,15 +165,6 @@ def _dl_items(dl: etree._Element) -> list[tuple[etree._Element, etree._Element]]
     return list(zip(dts, dds))
 
 
-def _dl_to_plaintext(dl: etree._Element) -> str:
-    parts: list[str] = []
-    for dt, dd in _dl_items(dl):
-        label = " ".join((dt.text or "").split())
-        dd_text = _node_text(dd)
-        parts.append(f"{label} {dd_text}".strip() if label else dd_text)
-    return " ".join(part for part in parts if part).strip()
-
-
 def _parse_nummer_dt(dt_text: str | None) -> str:
     text = (dt_text or "").strip()
     return text.rstrip(".") or text
@@ -425,18 +416,6 @@ def build_key_index(elements: list[LawElement]) -> dict[str, LawElement]:
     return dict(_iter_keyed_elements(elements))
 
 
-def _element_fragment(tree: etree._ElementTree | None, element: LawElement) -> str | None:
-    if tree is None or element.xml_kind == "REC_SLICE":
-        return None
-    try:
-        matches = tree.xpath(element.xpath)
-    except Exception:
-        return None
-    if not matches:
-        return None
-    return etree.tostring(matches[0], encoding="unicode")
-
-
 def _combined_child_segments(
     left_children: list[LawElement],
     right_children: list[LawElement],
@@ -509,40 +488,6 @@ class ConsolidatedLawStructure(BaseModel):
     def key_index(self) -> dict[str, LawElement]:
         return build_key_index(self.elements)
 
-    def find_element_by_key(self, key: str) -> LawElement | None:
-        return self.key_index().get(key)
-
-    def xml_content(self, element: LawElement) -> str | None:
-        tree = self.tree
-        if tree is None:
-            return None
-        node = element.xml_element_from_tree(tree)
-        if node is None:
-            return None
-        return etree.tostring(node, encoding="unicode", pretty_print=False)
-
-    def xml_fragment(self, element: LawElement) -> str | None:
-        return self.xml_content(element)
-
-    def replace_xml_fragment(self, element: LawElement, new_fragment_xml: str) -> bool:
-        tree = self.tree
-        if tree is None:
-            return False
-        target = element.xml_element_from_tree(tree)
-        if target is None:
-            return False
-        parent = target.getparent()
-        if parent is None:
-            return False
-        try:
-            new_node = etree.fromstring(new_fragment_xml.encode("utf-8"))
-        except Exception:
-            return False
-        if new_node.tag != target.tag:
-            return False
-        new_node.tail = target.tail
-        parent.replace(target, new_node)
-        return True
 
     @property
     def paragraphs(self) -> list[LawElement]:

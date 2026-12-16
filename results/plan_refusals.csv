@@ -1,0 +1,426 @@
+run,law,window,document_id,unit_id,reason
+gemma4,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-2,source line outside the request
+gemma4,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-3,source line outside the request
+gemma4,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-17,source line outside the request
+gemma4,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-20,source line outside the request
+gemma4,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-21,chapter as target
+gemma4,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-6,other unsupported target
+gemma4,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-15,chapter as target
+gemma4,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-18,source line outside the request
+gemma4,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-24,other unsupported target
+gemma4,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-4,chapter as target
+gemma4,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-7,source line outside the request
+gemma4,bgb,2021-12-30__2022-01-01,2021/37/9,span-1-node-24,source line outside the request
+gemma4,bgb,2021-12-30__2022-01-01,2021/37/9,span-1-node-25,source line outside the request
+gemma4,bgb,2021-12-30__2022-01-01,2021/37/9,span-1-node-6,source line outside the request
+gemma4,bgb,2022-04-22__2022-05-28,2021/53/7,span-1-node-8,other unsupported target
+gemma4,bgb,2022-11-15__2023-01-01,2021/21/2,span-1-node-19,chapter as target
+gemma4,bgb,2022-11-15__2023-01-01,2021/21/2,span-1-node-26,chapter as target
+gemma4,bgb,2022-11-15__2023-01-01,2021/21/2,span-1-node-28,source line outside the request
+gemma4,bgb,2022-11-15__2023-01-01,2021/21/2,span-1-node-29,source line outside the request
+gemma4,bgb,2022-11-15__2023-01-01,2021/21/2,span-1-node-32,chapter as target
+gemma4,bgb,2023-03-21__2023-07-01,2021/46/4,span-1-node-3,source line outside the request
+gemma4,bgb,2023-03-21__2023-07-01,2021/46/4,span-1-node-4,chapter as target
+gemma4,bgb,2023-11-07__2023-12-15,2023/354/1,span-1-node-2,source line outside the request
+gemma4,bgb,2023-12-30__2024-01-01,2021/53/6,span-1-node-5,chapter as target
+gemma4,bgb,2025-01-01__2025-05-01,2024/185/1,span-1-node-22,source line outside the request
+gemma4,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-17,source line outside the request
+gemma4,estg,2019-12-02__2020-01-10,2018/42/1,span-1-node-17,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-18,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-20,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-23,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-3,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-35,source line outside the request
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-37,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-50,source line outside the request
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-56,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-59,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-60,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-66,source line outside the request
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-72,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-75,chapter as target
+gemma4,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-82,source line outside the request
+gemma4,estg,2020-01-10__2020-01-18,2019/52/1,span-1-node-2,chapter as target
+gemma4,estg,2020-01-10__2020-01-18,2019/52/2,span-1-node-3,chapter as target
+gemma4,estg,2020-01-10__2020-01-18,2019/52/2,span-1-node-5,source line outside the request
+gemma4,estg,2020-01-10__2020-01-18,2019/52/2,span-1-node-7,chapter as target
+gemma4,estg,2020-03-13__2020-04-05,2019/48/1,span-4-node-4,source line outside the request
+gemma4,estg,2020-06-27__2020-06-30,2020/30/1,span-1-node-4,source line outside the request
+gemma4,estg,2020-06-30__2020-07-02,2020/31/1,span-1-node-10,source line outside the request
+gemma4,estg,2020-06-30__2020-07-02,2020/31/1,span-1-node-17,chapter as target
+gemma4,estg,2020-12-10__2020-12-16,2020/61/2,span-1-node-7,source line outside the request
+gemma4,estg,2020-12-16__2021-01-01,2020/58/1,span-1-node-14,chapter as target
+gemma4,estg,2020-12-16__2021-01-01,2020/58/1,span-1-node-17,chapter as target
+gemma4,estg,2020-12-16__2021-01-01,2020/58/1,span-1-node-3,chapter as target
+gemma4,estg,2020-12-16__2021-01-01,2020/58/1,span-1-node-9,chapter as target
+gemma4,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-2,source line outside the request
+gemma4,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-45,source line outside the request
+gemma4,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-52,source line outside the request
+gemma4,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-11,source line outside the request
+gemma4,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-12,source line outside the request
+gemma4,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-14,source line outside the request
+gemma4,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-34,source line outside the request
+gemma4,estg,2021-03-18__2021-05-18,2021/23/2,span-1-node-3,chapter as target
+gemma4,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-31,chapter as target
+gemma4,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-42,source line outside the request
+gemma4,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-61,source line outside the request
+gemma4,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-3,source line outside the request
+gemma4,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-7,source line outside the request
+gemma4,estg,2021-08-12__2022-01-01,2020/58/1,span-2-node-10,source line outside the request
+gemma4,estg,2021-08-12__2022-01-01,2020/58/1,span-2-node-2,chapter as target
+gemma4,estg,2022-01-01__2022-05-28,2022/17/2,span-1-node-3,chapter as target
+gemma4,estg,2022-01-01__2022-05-28,2022/17/2,span-1-node-7,reply not in the plan format
+gemma4,estg,2022-05-28__2022-06-01,2022/17/5,span-1-node-2,chapter as target
+gemma4,estg,2022-06-24__2022-06-25,2022/20/2,span-3-node-12,source line outside the request
+gemma4,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-33,source line outside the request
+gemma4,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-49,source line outside the request
+gemma4,estg,2022-12-29__2023-01-01,2022/49/1,span-2-node-3,chapter as target
+gemma4,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-39,source line outside the request
+gemma4,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-4,source line outside the request
+gemma4,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-28,source line outside the request
+gemma4,estg,2024-01-01__2024-01-06,2023/411/1,span-2-node-7,source line outside the request
+gemma4,estg,2024-01-06__2024-01-09,2022/49/1,span-3-node-3,chapter as target
+gemma4,estg,2024-01-09__2024-04-04,2024/108/1,span-1-node-3,source line outside the request
+gemma4,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-5,source line outside the request
+gemma4,estg,2024-04-04__2024-04-09,2024/108/1,span-3-node-10,chapter as target
+gemma4,estg,2024-04-04__2024-04-09,2024/108/1,span-3-node-15,chapter as target
+gemma4,estg,2024-04-04__2024-04-09,2024/108/1,span-3-node-6,other unsupported target
+gemma4,estg,2024-04-09__2024-10-30,2024/321/1,span-1-node-5,source line outside the request
+gemma4,estg,2024-04-09__2024-10-30,2024/321/1,span-1-node-7,source line outside the request
+gemma4,estg,2024-04-09__2024-10-30,2024/321/1,span-1-node-8,source line outside the request
+gemma4,estg,2024-10-30__2024-12-06,2024/386/1,span-1-node-5,chapter as target
+gemma4,estg,2024-12-06__2024-12-10,2024/387/1,span-2-node-8,chapter as target
+gemma4,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-49,source line outside the request
+gemma4,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-69,source line outside the request
+gemma4,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-71,source line outside the request
+gemma4,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-72,source line outside the request
+gemma4,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-76,source line outside the request
+gemma4,estg,2024-12-20__2025-01-01,2019/48/1,span-5-node-4,source line outside the request
+gemma4,estg,2024-12-20__2025-01-01,2021/60/2,span-1-node-10,source line outside the request
+gemma4,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-17,source line outside the request
+gemma4,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-26,source line outside the request
+gemma4,hgb,2020-01-10__2020-06-30,2020/29/1,span-1-node-1,chapter as target
+gemma4,hgb,2020-06-30__2020-08-20,2020/38/2,span-1-node-31,source line outside the request
+gemma4,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-13,source line outside the request
+gemma4,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-3,source line outside the request
+gemma4,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-6,chapter as target
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-101,source line outside the request
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-15,source line outside the request
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-16,source line outside the request
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-30,source line outside the request
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-51,source line outside the request
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-70,source line outside the request
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-76,source line outside the request
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-80,source line outside the request
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-94,source line outside the request
+gemma4,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-95,source line outside the request
+gemma4,hgb,2021-07-01__2021-08-02,2021/30/1,span-1-node-3,chapter as target
+gemma4,hgb,2021-08-02__2021-09-23,2021/51/2,span-1-node-10,source line outside the request
+gemma4,hgb,2021-08-02__2021-09-23,2021/51/2,span-1-node-2,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-10,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-116,chapter as target
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-16,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-17,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-31,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-32,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-57,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-61,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-62,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-64,chapter as target
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-65,chapter as target
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-69,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-70,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-71,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-8,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-80,source line outside the request
+gemma4,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-94,source line outside the request
+gemma4,hgb,2022-09-06__2023-03-02,2023/51/1,span-1-node-8,source line outside the request
+gemma4,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-24,source line outside the request
+gemma4,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-30,source line outside the request
+gemma4,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-41,source line outside the request
+gemma4,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-48,source line outside the request
+gemma4,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-51,source line outside the request
+gemma4,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-52,source line outside the request
+gemma4,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-53,source line outside the request
+gemma4,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-8,chapter as target
+gemma4,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-10,source line outside the request
+gemma4,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-13,chapter as target
+gemma4,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-24,chapter as target
+gemma4,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-34,source line outside the request
+gemma4,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-35,source line outside the request
+gemma4,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-4,source line outside the request
+gemma4,stgb,2020-06-25__2020-07-17,2020/35/4,span-1-node-10,source line outside the request
+gemma4,stgb,2020-06-25__2020-07-17,2020/35/4,span-1-node-11,source line outside the request
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-103,source line outside the request
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-11,chapter as target
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-110,chapter as target
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-21,source line outside the request
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-27,chapter as target
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-38,chapter as target
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-47,source line outside the request
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-62,source line outside the request
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-63,source line outside the request
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-67,chapter as target
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-68,chapter as target
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-74,chapter as target
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-8,source line outside the request
+gemma4,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-89,source line outside the request
+gemma4,stgb,2021-01-01__2021-03-18,2021/10/3,span-1-node-5,source line outside the request
+gemma4,stgb,2021-04-07__2021-07-01,2021/33/2,span-1-node-15,source line outside the request
+gemma4,stgb,2021-04-07__2021-07-01,2021/33/2,span-1-node-23,source line outside the request
+gemma4,stgb,2021-04-07__2021-07-01,2021/33/2,span-1-node-6,chapter as target
+gemma4,stgb,2021-10-05__2021-10-06,2021/54/3,span-1-node-6,chapter as target
+gemma4,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-15,chapter as target
+gemma4,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-19,chapter as target
+gemma4,stgb,2023-06-25__2023-10-01,2023/203/1,span-1-node-14,source line outside the request
+gemma4,stgb,2024-02-01__2024-04-01,2024/109/1,span-1-node-5,chapter as target
+given_targets,bgb,2019-07-02__2019-12-02,2019/41/3,span-1-node-6,source line outside the request
+given_targets,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-13,heading as target
+given_targets,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-20,chapter as target
+given_targets,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-6,chapter as target
+given_targets,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-10,heading as target
+given_targets,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-15,chapter as target
+given_targets,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-22,heading as target
+given_targets,bgb,2022-04-22__2022-05-28,2021/53/7,span-1-node-8,chapter as target
+given_targets,bgb,2022-11-15__2023-01-01,2022/41/1,span-1-node-3,chapter as target
+given_targets,bgb,2023-03-21__2023-07-01,2021/46/4,span-1-node-3,chapter as target
+given_targets,bgb,2024-08-17__2024-10-17,2024/306/1,span-1-node-2,heading as target
+given_targets,bgb,2024-10-29__2025-01-01,2023/354/1,span-1-node-4,heading as target
+given_targets,estg,2020-06-30__2020-07-02,2020/31/1,span-1-node-17,chapter as target
+given_targets,estg,2020-12-16__2021-01-01,2019/52/2,span-2-node-8,chapter as target
+given_targets,estg,2021-01-25__2021-03-18,2021/10/4,span-1-node-9,heading as target
+given_targets,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-3,source line outside the request
+given_targets,estg,2022-01-01__2022-05-28,2022/17/2,span-1-node-7,chapter as target
+given_targets,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-46,source line outside the request
+given_targets,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-75,chapter as target
+given_targets,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-77,chapter as target
+given_targets,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-52,source line outside the request
+given_targets,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-23,source line outside the request
+given_targets,estg,2024-01-01__2024-01-06,2023/411/1,span-1-node-2,chapter as target
+given_targets,estg,2024-01-01__2024-01-06,2023/411/1,span-1-node-3,chapter as target
+given_targets,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-12,source line outside the request
+given_targets,estg,2024-04-09__2024-10-30,2024/321/1,span-1-node-13,other unsupported target
+given_targets,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-37,source line outside the request
+given_targets,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-56,source line outside the request
+given_targets,estg,2024-12-20__2025-01-01,2024/387/1,span-4-node-12,source line outside the request
+given_targets,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-3,source line outside the request
+given_targets,hgb,2020-06-30__2020-08-20,2020/38/2,span-1-node-14,heading as target
+given_targets,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-6,chapter as target
+given_targets,hgb,2021-09-23__2022-01-01,2021/30/2,span-1-node-104,chapter as target
+given_targets,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-33,other unsupported target
+given_targets,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-65,chapter as target
+given_targets,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-36,chapter as target
+given_targets,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-51,source line outside the request
+given_targets,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-53,chapter as target
+given_targets,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-4,chapter as target
+given_targets,stgb,2020-06-25__2020-07-17,2020/35/4,span-1-node-10,source line outside the request
+given_targets,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-8,source line outside the request
+given_targets,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-14,heading as target
+given_targets,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-8,heading as target
+given_targets,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-15,heading as target
+given_targets,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-15,heading as target
+qwen_seed0,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-13,heading as target
+qwen_seed0,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-17,heading as target
+qwen_seed0,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-20,chapter as target
+qwen_seed0,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-6,chapter as target
+qwen_seed0,bgb,2021-07-07__2021-07-08,2021/37/7,span-1-node-3,heading as target
+qwen_seed0,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-10,heading as target
+qwen_seed0,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-15,chapter as target
+qwen_seed0,bgb,2022-04-22__2022-05-28,2021/53/7,span-1-node-8,chapter as target
+qwen_seed0,bgb,2022-11-15__2023-01-01,2022/41/1,span-1-node-3,chapter as target
+qwen_seed0,bgb,2023-03-21__2023-07-01,2021/46/4,span-1-node-3,chapter as target
+qwen_seed0,bgb,2024-08-17__2024-10-17,2024/306/1,span-1-node-2,heading as target
+qwen_seed0,bgb,2024-10-29__2025-01-01,2023/354/1,span-1-node-4,heading as target
+qwen_seed0,estg,2019-07-02__2019-07-24,2019/27/1,span-1-node-13,chapter as target
+qwen_seed0,estg,2019-07-02__2019-07-24,2019/27/1,span-1-node-18,chapter as target
+qwen_seed0,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-40,chapter as target
+qwen_seed0,estg,2019-12-02__2020-01-10,2018/42/1,span-1-node-21,chapter as target
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-58,chapter as target
+qwen_seed0,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-59,chapter as target
+qwen_seed0,estg,2020-04-28__2020-06-27,2020/29/1,span-1-node-1,chapter as target
+qwen_seed0,estg,2020-06-27__2020-06-30,2020/30/1,span-1-node-4,chapter as target
+qwen_seed0,estg,2020-06-30__2020-07-02,2020/31/1,span-1-node-17,chapter as target
+qwen_seed0,estg,2020-12-10__2020-12-16,2020/61/2,span-1-node-10,heading as target
+qwen_seed0,estg,2020-12-16__2021-01-01,2019/52/2,span-2-node-6,source line outside the request
+qwen_seed0,estg,2020-12-16__2021-01-01,2019/52/2,span-2-node-8,chapter as target
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-19,source line outside the request
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-29,chapter as target
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-18,source line outside the request
+qwen_seed0,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-20,chapter as target
+qwen_seed0,estg,2021-01-25__2021-03-18,2021/10/4,span-1-node-7,chapter as target
+qwen_seed0,estg,2021-01-25__2021-03-18,2021/10/4,span-1-node-9,heading as target
+qwen_seed0,estg,2021-06-03__2021-06-09,2021/28/1,span-1-node-33,heading as target
+qwen_seed0,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-27,chapter as target
+qwen_seed0,estg,2021-07-01__2021-07-16,2021/37/1,span-1-node-6,source line outside the request
+qwen_seed0,estg,2021-08-12__2022-01-01,2020/58/1,span-2-node-15,chapter as target
+qwen_seed0,estg,2022-01-01__2022-05-28,2022/17/2,span-1-node-5,chapter as target
+qwen_seed0,estg,2022-05-28__2022-06-01,2022/17/5,span-1-node-2,chapter as target
+qwen_seed0,estg,2022-10-26__2022-12-14,2022/49/1,span-1-node-2,chapter as target
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-46,source line outside the request
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-75,heading as target
+qwen_seed0,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-77,chapter as target
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/49/1,span-2-node-2,chapter as target
+qwen_seed0,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-52,source line outside the request
+qwen_seed0,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-23,source line outside the request
+qwen_seed0,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-7,source line outside the request
+qwen_seed0,estg,2023-12-28__2024-01-01,2020/65/1,span-5-node-8,chapter as target
+qwen_seed0,estg,2023-12-28__2024-01-01,2022/51/1,span-6-node-16,chapter as target
+qwen_seed0,estg,2024-01-01__2024-01-06,2023/411/1,span-1-node-3,chapter as target
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-11,chapter as target
+qwen_seed0,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-29,source line outside the request
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-37,source line outside the request
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-55,chapter as target
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-88,chapter as target
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-89,reply not in the plan format
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-90,chapter as target
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-91,chapter as target
+qwen_seed0,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-92,chapter as target
+qwen_seed0,estg,2024-12-14__2024-12-18,2024/323/1,span-1-node-8,chapter as target
+qwen_seed0,estg,2024-12-20__2025-01-01,2021/60/2,span-1-node-10,source line outside the request
+qwen_seed0,estg,2024-12-20__2025-01-01,2021/60/2,span-1-node-11,chapter as target
+qwen_seed0,estg,2024-12-20__2025-01-01,2024/323/1,span-1-node-7,chapter as target
+qwen_seed0,estg,2024-12-20__2025-01-01,2024/387/1,span-4-node-12,source line outside the request
+qwen_seed0,estg,2024-12-20__2025-01-01,2024/449/1,span-1-node-4,chapter as target
+qwen_seed0,estg,2025-07-10__2025-07-19,2025/161/1,span-1-node-5,chapter as target
+qwen_seed0,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-3,source line outside the request
+qwen_seed0,hgb,2020-06-30__2020-08-20,2020/38/2,span-1-node-14,heading as target
+qwen_seed0,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-6,chapter as target
+qwen_seed0,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-11,source line outside the request
+qwen_seed0,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-15,source line outside the request
+qwen_seed0,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-54,reply not in the plan format
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-32,source line outside the request
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-33,other unsupported target
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-65,chapter as target
+qwen_seed0,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-70,source line outside the request
+qwen_seed0,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-22,reply not in the plan format
+qwen_seed0,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-36,chapter as target
+qwen_seed0,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-51,source line outside the request
+qwen_seed0,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-4,chapter as target
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-113,reply not in the plan format
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-15,heading as target
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-8,source line outside the request
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-80,heading as target
+qwen_seed0,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-85,heading as target
+qwen_seed0,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-14,heading as target
+qwen_seed0,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-8,heading as target
+qwen_seed0,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-15,heading as target
+qwen_seed0,stgb,2021-07-07__2021-10-05,2021/53/10,span-1-node-5,source line outside the request
+qwen_seed0,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-15,heading as target
+qwen_seed0,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-9,heading as target
+qwen_seed0,stgb,2021-10-23__2021-11-25,2021/79/1,span-1-node-5,heading as target
+qwen_seed1,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-20,chapter as target
+qwen_seed1,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-6,chapter as target
+qwen_seed1,bgb,2021-07-07__2021-07-08,2021/37/7,span-1-node-3,heading as target
+qwen_seed1,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-10,heading as target
+qwen_seed1,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-7,chapter as target
+qwen_seed1,bgb,2022-04-22__2022-05-28,2021/53/7,span-1-node-8,chapter as target
+qwen_seed1,bgb,2022-11-15__2023-01-01,2022/41/1,span-1-node-3,chapter as target
+qwen_seed1,bgb,2023-03-21__2023-07-01,2021/46/4,span-1-node-3,chapter as target
+qwen_seed1,estg,2019-07-02__2019-07-24,2019/27/1,span-1-node-13,chapter as target
+qwen_seed1,estg,2019-07-02__2019-07-24,2019/27/1,span-1-node-18,chapter as target
+qwen_seed1,estg,2019-08-16__2019-12-02,2019/41/1,span-1-node-40,chapter as target
+qwen_seed1,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-35,chapter as target
+qwen_seed1,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-58,chapter as target
+qwen_seed1,estg,2019-12-02__2020-01-10,2019/48/1,span-1-node-60,chapter as target
+qwen_seed1,estg,2019-12-02__2020-01-10,2019/48/1,span-2-node-94,chapter as target
+qwen_seed1,estg,2020-06-27__2020-06-30,2020/30/1,span-1-node-4,chapter as target
+qwen_seed1,estg,2020-06-30__2020-07-02,2020/31/1,span-1-node-17,chapter as target
+qwen_seed1,estg,2020-12-16__2021-01-01,2019/52/2,span-2-node-8,chapter as target
+qwen_seed1,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-29,chapter as target
+qwen_seed1,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-20,chapter as target
+qwen_seed1,estg,2021-01-25__2021-03-18,2021/10/4,span-1-node-7,chapter as target
+qwen_seed1,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-11,source line outside the request
+qwen_seed1,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-3,source line outside the request
+qwen_seed1,estg,2021-07-20__2021-07-21,2021/37/3,span-1-node-1,chapter as target
+qwen_seed1,estg,2021-08-12__2022-01-01,2020/58/1,span-2-node-15,chapter as target
+qwen_seed1,estg,2022-01-01__2022-05-28,2022/17/2,span-1-node-2,other unsupported target
+qwen_seed1,estg,2022-05-28__2022-06-01,2022/17/5,span-1-node-2,chapter as target
+qwen_seed1,estg,2022-10-26__2022-12-14,2022/49/1,span-1-node-2,chapter as target
+qwen_seed1,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-46,source line outside the request
+qwen_seed1,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-75,heading as target
+qwen_seed1,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-77,chapter as target
+qwen_seed1,estg,2022-12-29__2023-01-01,2022/49/1,span-2-node-6,source line outside the request
+qwen_seed1,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-23,source line outside the request
+qwen_seed1,estg,2023-12-28__2024-01-01,2020/65/1,span-5-node-6,source line outside the request
+qwen_seed1,estg,2023-12-28__2024-01-01,2022/51/1,span-6-node-16,chapter as target
+qwen_seed1,estg,2023-12-28__2024-01-01,2022/51/1,span-6-node-17,chapter as target
+qwen_seed1,estg,2024-01-01__2024-01-06,2023/411/1,span-1-node-3,chapter as target
+qwen_seed1,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-11,chapter as target
+qwen_seed1,estg,2024-04-04__2024-04-09,2024/108/1,span-2-node-26,chapter as target
+qwen_seed1,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-37,source line outside the request
+qwen_seed1,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-49,source line outside the request
+qwen_seed1,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-55,chapter as target
+qwen_seed1,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-88,chapter as target
+qwen_seed1,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-89,chapter as target
+qwen_seed1,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-90,chapter as target
+qwen_seed1,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-91,chapter as target
+qwen_seed1,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-92,chapter as target
+qwen_seed1,estg,2024-12-14__2024-12-18,2024/323/1,span-1-node-8,chapter as target
+qwen_seed1,estg,2024-12-20__2025-01-01,2021/60/2,span-1-node-10,source line outside the request
+qwen_seed1,estg,2024-12-20__2025-01-01,2021/60/2,span-1-node-11,chapter as target
+qwen_seed1,estg,2024-12-20__2025-01-01,2024/323/1,span-1-node-7,chapter as target
+qwen_seed1,estg,2024-12-20__2025-01-01,2024/449/1,span-1-node-4,chapter as target
+qwen_seed1,estg,2025-07-10__2025-07-19,2025/161/1,span-1-node-5,chapter as target
+qwen_seed1,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-3,source line outside the request
+qwen_seed1,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-6,chapter as target
+qwen_seed1,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-11,source line outside the request
+qwen_seed1,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-15,source line outside the request
+qwen_seed1,hgb,2021-09-23__2022-01-01,2021/30/2,span-1-node-104,chapter as target
+qwen_seed1,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-32,source line outside the request
+qwen_seed1,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-33,other unsupported target
+qwen_seed1,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-70,source line outside the request
+qwen_seed1,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-51,source line outside the request
+qwen_seed1,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-4,chapter as target
+qwen_seed1,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-117,reply not in the plan format
+qwen_seed1,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-8,source line outside the request
+qwen_seed1,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-14,heading as target
+qwen_seed1,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-8,heading as target
+qwen_seed1,stgb,2021-03-20__2021-04-07,2021/13/2,span-1-node-15,heading as target
+qwen_seed1,stgb,2021-10-07__2021-10-08,2021/66/1,span-1-node-9,heading as target
+qwen_seed1,stgb,2021-10-23__2021-11-25,2021/79/1,span-1-node-5,heading as target
+qwen_seed2,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-20,chapter as target
+qwen_seed2,bgb,2020-12-01__2020-12-23,2020/28/2,span-1-node-6,chapter as target
+qwen_seed2,bgb,2021-07-07__2021-07-08,2021/37/7,span-1-node-3,heading as target
+qwen_seed2,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-10,heading as target
+qwen_seed2,bgb,2021-12-30__2022-01-01,2021/37/8,span-1-node-15,chapter as target
+qwen_seed2,bgb,2022-04-22__2022-05-28,2021/53/7,span-1-node-8,chapter as target
+qwen_seed2,bgb,2022-11-15__2023-01-01,2022/41/1,span-1-node-3,chapter as target
+qwen_seed2,bgb,2023-03-21__2023-07-01,2021/46/4,span-1-node-3,chapter as target
+qwen_seed2,bgb,2024-08-17__2024-10-17,2024/306/1,span-1-node-2,source line outside the request
+qwen_seed2,estg,2020-06-30__2020-07-02,2020/31/1,span-1-node-1,other unsupported target
+qwen_seed2,estg,2020-06-30__2020-07-02,2020/31/1,span-1-node-17,chapter as target
+qwen_seed2,estg,2020-12-16__2021-01-01,2019/52/2,span-2-node-8,chapter as target
+qwen_seed2,estg,2021-01-01__2021-01-06,2020/65/1,span-1-node-29,chapter as target
+qwen_seed2,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-18,source line outside the request
+qwen_seed2,estg,2021-01-01__2021-01-06,2020/65/1,span-2-node-46,chapter as target
+qwen_seed2,estg,2021-06-09__2021-06-26,2021/23/3,span-1-node-21,source line outside the request
+qwen_seed2,estg,2022-01-01__2022-05-28,2022/17/2,span-1-node-7,chapter as target
+qwen_seed2,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-46,source line outside the request
+qwen_seed2,estg,2022-12-14__2022-12-23,2022/51/1,span-1-node-77,chapter as target
+qwen_seed2,estg,2022-12-29__2023-01-01,2022/51/1,span-4-node-52,source line outside the request
+qwen_seed2,estg,2023-10-01__2023-12-15,2023/354/1,span-1-node-24,source line outside the request
+qwen_seed2,estg,2023-12-28__2024-01-01,2020/65/1,span-5-node-5,source line outside the request
+qwen_seed2,estg,2023-12-28__2024-01-01,2020/65/1,span-5-node-6,source line outside the request
+qwen_seed2,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-37,source line outside the request
+qwen_seed2,estg,2024-12-06__2024-12-10,2024/387/1,span-3-node-89,chapter as target
+qwen_seed2,estg,2024-12-20__2025-01-01,2021/60/2,span-1-node-10,source line outside the request
+qwen_seed2,estg,2024-12-20__2025-01-01,2024/108/1,span-5-node-7,source line outside the request
+qwen_seed2,hgb,2019-10-31__2020-01-10,2019/50/3,span-1-node-3,source line outside the request
+qwen_seed2,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-15,reply not in the plan format
+qwen_seed2,hgb,2021-01-25__2021-06-26,2021/23/3,span-1-node-6,chapter as target
+qwen_seed2,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-11,source line outside the request
+qwen_seed2,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-15,source line outside the request
+qwen_seed2,hgb,2021-06-26__2021-07-01,2021/30/2,span-1-node-97,other unsupported target
+qwen_seed2,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-32,source line outside the request
+qwen_seed2,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-33,other unsupported target
+qwen_seed2,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-65,chapter as target
+qwen_seed2,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-69,source line outside the request
+qwen_seed2,hgb,2022-06-23__2022-08-01,2021/52/1,span-1-node-70,source line outside the request
+qwen_seed2,hgb,2023-03-16__2023-06-25,2023/154/1,span-1-node-51,source line outside the request
+qwen_seed2,hgb,2023-12-28__2024-01-01,2021/53/6,span-1-node-4,chapter as target
+qwen_seed2,stgb,2020-06-25__2020-07-17,2020/35/4,span-1-node-10,source line outside the request
+qwen_seed2,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-114,reply not in the plan format
+qwen_seed2,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-117,reply not in the plan format
+qwen_seed2,stgb,2020-12-29__2021-01-01,2020/57/1,span-1-node-8,source line outside the request
+qwen_seed2,stgb,2021-03-18__2021-03-20,2021/10/6,span-1-node-14,heading as target
+qwen_seed2,stgb,2021-07-07__2021-10-05,2021/53/10,span-1-node-5,source line outside the request

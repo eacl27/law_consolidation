@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import release_audit
 from scripts.release_audit import audit_repository
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +17,7 @@ def _git(root: Path, *args: str) -> None:
 
 def _repo(tmp_path: Path, files: dict[str, str] | None = None) -> Path:
     root = tmp_path / "release"
-    root.mkdir()
+    root.mkdir(parents=True)
     _git(root, "init", "-b", "main")
     _git(root, "config", "user.name", "Anonymous")
     _git(root, "config", "user.email", "anonymous@example.invalid")
@@ -148,15 +149,34 @@ def test_rejects_forbidden_tracked_paths(
     assert expected in _codes(root)
 
 
-def test_rejects_private_identity_and_server_references(tmp_path: Path) -> None:
-    private_name = "pri" + "oma"
+def test_rejects_server_references(tmp_path: Path) -> None:
     private_address = "192" + ".168.7.4"
-    root = _repo(
-        tmp_path,
-        {"notes.txt": f"owner={private_name}\nendpoint=http://{private_address}:8000\n"},
-    )
+    root = _repo(tmp_path, {"notes.txt": f"endpoint=http://{private_address}:8000\n"})
 
     assert "private_reference" in _codes(root)
+
+
+def test_rejects_listed_private_terms(tmp_path: Path) -> None:
+    root = _repo(tmp_path / "repo", {"notes.txt": "owner=somebody\n"})
+    listed = tmp_path / "terms.txt"
+    listed.write_text("somebody\n", encoding="utf-8")
+    terms = release_audit.private_terms_pattern(listed)
+
+    codes = {
+        finding.code
+        for finding in release_audit.audit_repository(
+            root, check_topology=False, private_terms=terms
+        )
+    }
+    assert "private_reference" in codes
+
+
+def test_accepts_result_tables_only_as_text(tmp_path: Path) -> None:
+    table = _repo(tmp_path / "a", {"results/units/run.csv": "law\n"})
+    binary = _repo(tmp_path / "b", {"results/run.bin": "x\n"})
+
+    assert "tracked_output" not in _codes(table)
+    assert "tracked_output" in _codes(binary)
 
 
 def test_rejects_git_lfs_pointer(tmp_path: Path) -> None:

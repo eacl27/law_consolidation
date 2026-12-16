@@ -235,8 +235,7 @@ class CanonicalLawDocument(BaseModel):
             subtree_changed = False
             left_children = {child.segment: child for child in left.children}
             right_children = {child.segment: child for child in right.children}
-            child_segments = _ordered_union([child.segment for child in left.children], [child.segment for child in right.children])
-            for segment in child_segments:
+            for segment in left_children | right_children:
                 child_key = f"{key}/{segment}"
                 if compare(left_children.get(segment), right_children.get(segment), child_key):
                     subtree_changed = True
@@ -251,7 +250,7 @@ class CanonicalLawDocument(BaseModel):
 
         left_roots = {node.segment: node for node in self.nodes}
         right_roots = {node.segment: node for node in other.nodes}
-        for segment in _ordered_union([node.segment for node in self.nodes], [node.segment for node in other.nodes]):
+        for segment in left_roots | right_roots:
             compare(left_roots.get(segment), right_roots.get(segment), segment)
         return diffs
 
@@ -261,14 +260,6 @@ def _base_segment(segment: str) -> str:
     if sep and suffix.isdigit():
         return head
     return segment
-
-
-def _ordered_union(left: list[str], right: list[str]) -> list[str]:
-    out: list[str] = []
-    for item in left + right:
-        if item not in out:
-            out.append(item)
-    return out
 
 
 def text_part(text: str) -> CanonicalContentPart:

@@ -1,0 +1,24 @@
+# Section 5.3, annotated targets enforced: NOT blind. As given_targets.toml (the planning prompt lists the reviewed
+# target provisions of every unit, and the executor uses them to locate the targets of operations), and in addition no
+# change may touch a node outside the reviewed targets of the units of its transaction. A rewrite that does fails its
+# check like the other checks of the rewriting step (the model is told and may correct it); a transaction that still
+# changes such a node is rolled back, and its units are not applied. Contract, seal and score carry the label
+# "oracle_targets"; results of this configuration are never pooled with blind runs.
+schema_version = "mv_law_reviewer_config_v1"
+jobs = 8
+plan_path_concurrency = 2
+response_protocol = "bounded_structured_16k_v1"
+scoring_protocol = "legacy_v6_batch_attribution"
+information_condition = "oracle_targets"
+given_targets_check = "enforce"
+
+[paths]
+application_manifest = "../data/application.json"
+evaluation_manifest = "../data/evaluation.json"
+lag_manifest = "../data/lag.json"
+provider_profiles = "local_endpoint.yaml"
+
+[[models]]
+alias = "qwen36"
+profile = "local_qwen36_fp8_bounded_tokens"
+weight = 1.0

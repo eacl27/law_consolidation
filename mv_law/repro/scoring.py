@@ -21,10 +21,12 @@ from mv_law.matcher_graph.application_provenance.application_metrics import (
 from mv_law.matcher_graph.application_provenance.models import ApplicationRunResult
 from mv_law.repro.checkpoint import verify_application_seal
 from mv_law.repro.contract import (
+    application_closure_file_hashes,
     canonical_sha256,
     load_run_contract,
     protocol_file_hashes,
     runtime_file_hashes,
+    scoring_closure_sha256,
 )
 from mv_law.repro.data import RETAINED_EVALUATION_MANIFEST_SHA256
 from mv_law.repro.io import load_model, resolve_manifest_path, sha256_file
@@ -45,6 +47,10 @@ _LEGACY_LIMITATION = (
     "boundary and may therefore include keys changed for peer units in the same "
     "batch. This protocol is retained solely for legacy-v6 reproducibility."
 )
+# Fields of a completion marker that name the scorer, not the sealed run. They
+# are the only fields that differ when the same run is scored again after a
+# change to the scoring closure.
+_SCORER_BINDING_FIELDS = frozenset({"implementation_sha256", "scoring_closure_sha256"})
 
 
 def score_legacy_sealed_run(
@@ -56,13 +62,21 @@ def score_legacy_sealed_run(
     output_dir: Path,
     expected_evaluation_manifest_sha256: str = RETAINED_EVALUATION_MANIFEST_SHA256,
 ) -> dict[str, Any]:
-    """Score only after the blind application seal verifies completely."""
+    """Score only after the blind application seal verifies completely.
+
+    The sealed run contract binds the application closure: the current
+    application code and dependencies must equal the sealed ones. The scoring
+    closure is not part of that contract. Its hash is recorded in the score
+    summary and in the completion marker, so a scorer fix keeps a sealed run
+    scorable and every score output names the scorer that produced it.
+    """
 
     application_run_dir = application_run_dir.resolve()
     output_dir = output_dir.resolve()
     seal = verify_application_seal(application_run_dir)
     seal_sha256 = sha256_file(application_run_dir / "run_seal.json")
     implementation_sha256 = _implementation_sha256()
+    scoring_closure = scoring_closure_sha256()
     contract = load_run_contract(application_run_dir / "run_contract.json")
     repository_config = (
         Path(__file__).resolve().parents[2] / "configs" / "reviewer.toml"
@@ -70,12 +84,13 @@ def score_legacy_sealed_run(
     if (
         contract.contract_sha256 != seal.run_contract_sha256
         or contract.scoring_protocol != _SCORING_PROTOCOL
-        or contract.protocol_files_sha256 != protocol_file_hashes()
+        or contract.protocol_files_sha256 != application_closure_file_hashes()
         or contract.runtime_files_sha256
         != runtime_file_hashes(repository_config)
     ):
         raise RuntimeError(
-            "scoring implementation differs from the sealed run contract"
+            "application closure, dependencies, or scoring protocol differ "
+            "from the sealed run contract"
         )
 
     application_manifest_path = application_manifest_path.resolve()
@@ -104,6 +119,7 @@ def score_legacy_sealed_run(
         "assignment_sha256": assignments.assignment_sha256,
         "scoring_protocol": _SCORING_PROTOCOL,
         "implementation_sha256": implementation_sha256,
+        "scoring_closure_sha256": scoring_closure,
     }
     if output_dir.exists() and any(output_dir.iterdir()):
         return _verify_completed_score(
@@ -201,7 +217,7 @@ def score_legacy_sealed_run(
             "scoring_protocol": _SCORING_PROTOCOL,
             "legacy_limitation": _LEGACY_LIMITATION,
             "seal_verified_before_scoring": True,
-            "information_condition": "blind",
+            "information_condition": seal.information_condition,
             "mixed_model_run": len(model_summaries) > 1,
             "application_seal_sha256": seal_sha256,
             "run_contract_sha256": seal.run_contract_sha256,
@@ -209,6 +225,7 @@ def score_legacy_sealed_run(
             "evaluation_manifest_sha256": evaluation_sha256,
             "assignment_sha256": assignments.assignment_sha256,
             "implementation_sha256": implementation_sha256,
+            "scoring_closure_sha256": scoring_closure,
             "window_count": scored_window_count,
             "unit_count": scored_unit_count,
             "application_status_counts": dict(sorted(status_counts.items())),
@@ -252,6 +269,10 @@ def verify_legacy_score(
     completion = _load_json(output_dir / "score_completion.json")
     if completion.get("schema_version") != _SCORE_COMPLETION_SCHEMA:
         raise RuntimeError("legacy score completion marker has the wrong schema")
+    if completion.get("scoring_closure_sha256") != scoring_closure_sha256():
+        raise RuntimeError(
+            "legacy score was produced by a different scoring implementation"
+        )
     if completion.get("implementation_sha256") != _implementation_sha256():
         raise RuntimeError("legacy score was produced by a different implementation")
     if (
@@ -289,6 +310,7 @@ def verify_legacy_score(
         "evaluation_manifest_sha256",
         "assignment_sha256",
         "implementation_sha256",
+        "scoring_closure_sha256",
     )
     if any(summary.get(field) != completion.get(field) for field in binding_fields):
         raise RuntimeError("legacy score summary binding differs from completion")
@@ -307,7 +329,16 @@ def _verify_completed_score(
             f"scoring output directory is non-empty and incomplete: {output_dir}"
         )
     completion = _load_json(completion_path)
-    if any(completion.get(key) != value for key, value in expected_binding.items()):
+    mismatched = {
+        key for key, value in expected_binding.items() if completion.get(key) != value
+    }
+    if mismatched and mismatched <= _SCORER_BINDING_FIELDS:
+        # Same sealed run, different scorer: keep the earlier result intact.
+        raise FileExistsError(
+            "scoring output directory was produced by a different scoring "
+            f"implementation; move it aside or use a fresh directory: {output_dir}"
+        )
+    if mismatched:
         raise FileExistsError(
             f"scoring output directory belongs to a different contract: {output_dir}"
         )
@@ -318,6 +349,8 @@ def _verify_completed_score(
 
 
 def _implementation_sha256() -> str:
+    """Hash all code behind a score: both closures and the dependency lock."""
+
     repository_config = (
         Path(__file__).resolve().parents[2] / "configs" / "reviewer.toml"
     )

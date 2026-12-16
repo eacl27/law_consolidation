@@ -433,6 +433,116 @@ def test_materializer_inserts_missing_whole_norm_from_xml_rewrite() -> None:
     assert 'mit `<norm id="138e">` beginnt und mit `</norm>` endet' in runner.messages[1]["content"]
 
 
+def _nested_chapter_document() -> CanonicalLawDocument:
+    return CanonicalLawDocument(
+        law="bgb",
+        nodes=[
+            CanonicalNode(
+                node_type="Chapter",
+                identifier="020",
+                key="Chapter:020",
+                content=[child_part("Chapter:020/Chapter:020080")],
+                children=[
+                    CanonicalNode(
+                        node_type="Chapter",
+                        identifier="020080",
+                        key="Chapter:020/Chapter:020080",
+                        content=[
+                            child_part("Chapter:020/Chapter:020080/Paragraph:445b"),
+                            child_part("Chapter:020/Chapter:020080/Paragraph:446"),
+                        ],
+                        children=[
+                            CanonicalNode(
+                                node_type="Paragraph",
+                                identifier="445b",
+                                key="Chapter:020/Chapter:020080/Paragraph:445b",
+                                content=[text_part("old 445b")],
+                            ),
+                            CanonicalNode(
+                                node_type="Paragraph",
+                                identifier="446",
+                                key="Chapter:020/Chapter:020080/Paragraph:446",
+                                content=[text_part("old 446")],
+                            ),
+                        ],
+                    )
+                ],
+            )
+        ],
+    )
+
+
+def test_materializer_places_a_new_norm_beside_its_anchor_when_no_preferred_key_names_it() -> None:
+    # Defect found in the main run of 13 Nov 2026 ("Nach § 445b wird folgender § 445c eingefügt."): no preferred key
+    # names the new §, so the insertion target stayed unqualified; the request then asked both for the new child only
+    # and for the whole parent chapter, and the answer that followed the task (the new norm) was refused.
+    document = _nested_chapter_document()
+    runner = _FakeRunner(
+        CanonicalMaterializationResponse(
+            decision="apply",
+            xml='<norm id="445c" title="Rückgriff"><text>new 445c</text></norm>',
+            reason="insert norm",
+        )
+    )
+    op = CleanStep1Op(
+        op_id="op-1",
+        action=NormalizationAction.ADD,
+        scope=OperationScope.STRUCTURE,
+        result_targets=[_path((VisibleTargetSegmentType.PARAGRAPH, "445c"))],
+        insert_anchor=InsertAnchor(relation="after", target=_path((VisibleTargetSegmentType.PARAGRAPH, "445b"))),
+    )
+
+    outcome = awaitable_result(
+        CanonicalLLMMaterializer(runner=runner).materialize(
+            document=document,
+            op=op,
+            amendment_text="Nach § 445b wird folgender § 445c eingefügt.",
+            preferred_target_keys=["Chapter:020/Chapter:020080/Paragraph:445b"],
+        )
+    )
+
+    content = runner.messages[1]["content"]
+    assert "Neues Kind-Element erstellen" in content
+    assert 'mit `<norm id="445c">` beginnt und mit `</norm>` endet' in content
+    assert "<section" not in content.split("Aufgabe:", 1)[1]
+    assert outcome.result.status == "applied_verified"
+    chapter = document.find("Chapter:020/Chapter:020080")
+    assert [child.identifier for child in chapter.children] == ["445b", "445c", "446"]
+    assert document.find("Chapter:020/Chapter:020080/Paragraph:445c").title == "Rückgriff"
+
+
+def test_materializer_places_a_new_last_norm_after_its_anchor_without_preferred_keys() -> None:
+    document = _nested_chapter_document()
+    runner = _FakeRunner(
+        CanonicalMaterializationResponse(
+            decision="apply",
+            xml='<norm id="447" title="Neu"><text>new 447</text></norm>',
+            reason="insert norm",
+        )
+    )
+    op = CleanStep1Op(
+        op_id="op-1",
+        action=NormalizationAction.ADD,
+        scope=OperationScope.STRUCTURE,
+        result_targets=[_path((VisibleTargetSegmentType.PARAGRAPH, "447"))],
+        insert_anchor=InsertAnchor(relation="after", target=_path((VisibleTargetSegmentType.PARAGRAPH, "446"))),
+    )
+
+    outcome = awaitable_result(
+        CanonicalLLMMaterializer(runner=runner).materialize(
+            document=document,
+            op=op,
+            amendment_text="Nach § 446 wird folgender § 447 angefügt.",
+            preferred_target_keys=[],
+        )
+    )
+
+    assert 'mit `<norm id="447">` beginnt und mit `</norm>` endet' in runner.messages[1]["content"]
+    assert outcome.result.status == "applied_verified"
+    chapter = document.find("Chapter:020/Chapter:020080")
+    assert [child.identifier for child in chapter.children] == ["445b", "446", "447"]
+
+
 def test_materializer_create_child_keeps_explicit_result_when_preferred_key_points_to_sibling_descendant() -> None:
     document = CanonicalLawDocument(
         law="ao",
@@ -1174,6 +1284,108 @@ def test_materializer_exhausted_deterministic_retry_budget_leaves_document_uncha
     assert outcome.result.status == "needs_review"
     assert outcome.result.errors[0]["code"] == "alphabetic_num_identifier"
     assert document.find("Paragraph:1/Absatz:1").own_text == "old"
+
+
+def _update_of_absatz_1() -> CleanStep1Op:
+    return CleanStep1Op(
+        op_id="op-1",
+        action=NormalizationAction.UPDATE,
+        affected_targets=[_path((VisibleTargetSegmentType.PARAGRAPH, "1"), (VisibleTargetSegmentType.ABSATZ, "1"))],
+    )
+
+
+def test_a_rewrite_outside_the_given_targets_is_fed_back_and_can_be_corrected() -> None:
+    from mv_law.application.canonical.materializer import GIVEN_TARGETS_CODE
+
+    document = _document()
+    runner = _FakeRunner(
+        [
+            CanonicalMaterializationResponse(
+                decision="apply",
+                actions=[CanonicalPayloadAction(action="update", target_ref="r2", text="first")],
+            ),
+            CanonicalMaterializationResponse(
+                decision="apply",
+                actions=[CanonicalPayloadAction(action="update", target_ref="r2", text="second")],
+            ),
+        ]
+    )
+    seen: list[tuple[str, str]] = []
+
+    def outside(before: CanonicalLawDocument, after: CanonicalLawDocument) -> list[str]:
+        # The check sees the statute before the rewrite and the trial copy with it.
+        seen.append((before.find("Paragraph:1/Absatz:1").own_text, after.find("Paragraph:1/Absatz:1").own_text))
+        return ["Paragraph:2"] if len(seen) == 1 else []
+
+    outcome = awaitable_result(
+        CanonicalLLMMaterializer(runner=runner).materialize(
+            document=document,
+            op=_update_of_absatz_1(),
+            amendment_text="Absatz 1 wird neu gefasst.",
+            preferred_target_keys=["Paragraph:1/Absatz:1"],
+            outside_given_targets=outside,
+        )
+    )
+
+    assert seen == [("old", "first"), ("old", "second")]
+    assert outcome.result.status == "applied_verified"
+    assert document.find("Paragraph:1/Absatz:1").own_text == "second"
+    assert outcome.debug["attempts"][0]["validation_issues"][0]["code"] == GIVEN_TARGETS_CODE
+    assert outcome.debug["accepted_attempt_index"] == 2
+    feedback = runner.all_messages[1][-1]["content"]
+    assert "Korrekturfeedback" in feedback and GIVEN_TARGETS_CODE in feedback and "Paragraph:2" in feedback
+
+
+def test_a_rewrite_that_stays_outside_the_given_targets_is_not_applied() -> None:
+    from mv_law.application.canonical.materializer import GIVEN_TARGETS_CODE
+
+    document = _document()
+    runner = _FakeRunner(
+        CanonicalMaterializationResponse(
+            decision="apply",
+            actions=[CanonicalPayloadAction(action="update", target_ref="r2", text="new")],
+        )
+    )
+
+    outcome = awaitable_result(
+        CanonicalLLMMaterializer(runner=runner, max_reflect=0).materialize(
+            document=document,
+            op=_update_of_absatz_1(),
+            amendment_text="Absatz 1 wird neu gefasst.",
+            preferred_target_keys=["Paragraph:1/Absatz:1"],
+            outside_given_targets=lambda before, after: ["Paragraph:2", "Paragraph:3"],
+        )
+    )
+
+    assert outcome.result.status == "needs_review"
+    assert outcome.result.errors[0]["code"] == GIVEN_TARGETS_CODE
+    assert "Paragraph:2, Paragraph:3" in outcome.result.errors[0]["message"]
+    assert document.find("Paragraph:1/Absatz:1").own_text == "old"
+
+
+def test_a_rewrite_inside_the_given_targets_is_applied_as_before() -> None:
+    document = _document()
+    runner = _FakeRunner(
+        CanonicalMaterializationResponse(
+            decision="apply",
+            actions=[CanonicalPayloadAction(action="update", target_ref="r2", text="new")],
+        )
+    )
+
+    outcome = awaitable_result(
+        CanonicalLLMMaterializer(runner=runner).materialize(
+            document=document,
+            op=_update_of_absatz_1(),
+            amendment_text="Absatz 1 wird neu gefasst.",
+            preferred_target_keys=["Paragraph:1/Absatz:1"],
+            outside_given_targets=lambda before, after: [],
+        )
+    )
+
+    assert outcome.result.status == "applied_verified"
+    assert outcome.debug["accepted_attempt_index"] == 1
+    assert document.find("Paragraph:1/Absatz:1").own_text == "new"
+    assert runner.request_ids == ["canonical:op-1:materialize:1", "canonical:op-1:reflect:1"]
 
 
 def test_update_text_rejects_title_change() -> None:

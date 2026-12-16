@@ -1,1 +1,1 @@
-"""Application-only subset of the former matcher package."""
+"""Scoring and execution of planned operations."""

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +40,11 @@ async def _run_blind_law(
     mutation_semaphore: asyncio.Semaphore | None = None,
     scheduler_event: Callable[[str, str], None] | None = None,
     progress_sink: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+    dependency_planner: bool = True,
+    oracle_targets: Mapping[tuple[str, str, str, str | None, str], list[str]]
+    | None = None,
+    given_targets_check: str = "off",
+    record_transaction_changes: bool = False,
 ) -> Path:
     runtime_windows = []
     snapshot_paths: dict[str, Path] = {}
@@ -50,7 +55,11 @@ async def _run_blind_law(
             to_date=source.to_date,
             diff_path="__withheld_until_scoring__",
             source_units=[
-                unit.to_runtime(manifest_path=manifest_path)
+                _with_supplied_targets(
+                    unit.to_runtime(manifest_path=manifest_path),
+                    window=source,
+                    oracle_targets=oracle_targets,
+                )
                 for unit in source.source_units
             ],
         )
@@ -70,7 +79,27 @@ async def _run_blind_law(
         mutation_semaphore=mutation_semaphore,
         scheduler_event=scheduler_event,
         progress_sink=progress_sink,
+        dependency_planner=dependency_planner,
+        given_targets_check=given_targets_check,
+        record_transaction_changes=record_transaction_changes,
     )
+
+
+def _with_supplied_targets(unit, *, window, oracle_targets):
+    """Attach the reviewed target keys in the supplied-targets condition only."""
+
+    if oracle_targets is None:
+        return unit
+    key = (
+        window.law.lower(),
+        window.from_date,
+        window.to_date,
+        unit.document_id,
+        unit.unit_id,
+    )
+    if key not in oracle_targets:
+        raise RuntimeError(f"no reviewed targets for unit {unit.unit_id!r}")
+    return unit.model_copy(update={"expected_target_keys": list(oracle_targets[key])})
 
 
 async def _run_law(
@@ -85,6 +114,9 @@ async def _run_law(
     mutation_semaphore: asyncio.Semaphore | None = None,
     scheduler_event: Callable[[str, str], None] | None = None,
     progress_sink: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+    dependency_planner: bool = True,
+    given_targets_check: str = "off",
+    record_transaction_changes: bool = False,
 ) -> Path:
     if plan_path_concurrency < 1:
         raise ValueError("plan_path_concurrency must be >= 1")
@@ -138,6 +170,9 @@ async def _run_law(
                 show_progress=False,
                 materializer=materializer_factory(window),
                 progress_sink=progress_sink,
+                dependency_planner=dependency_planner,
+                given_targets_check=given_targets_check,
+                record_transaction_changes=record_transaction_changes,
             )
         finally:
             if mutation_acquired and mutation_semaphore is not None:

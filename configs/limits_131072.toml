@@ -1,0 +1,18 @@
+# The pipeline with a cap of 131,072 output tokens for every call (reported runs: 16,384, in reflection 4,096) and no
+# time limit. No reported result uses this file.
+schema_version = "mv_law_reviewer_config_v1"
+jobs = 8
+plan_path_concurrency = 2
+response_protocol = "bounded_structured_16k_v1"
+scoring_protocol = "legacy_v6_batch_attribution"
+
+[paths]
+application_manifest = "../data/application.json"
+evaluation_manifest = "../data/evaluation.json"
+lag_manifest = "../data/lag.json"
+provider_profiles = "limits_endpoint.yaml"
+
+[[models]]
+alias = "qwen36"
+profile = "limits_131072"
+weight = 1.0

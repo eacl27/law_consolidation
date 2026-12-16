@@ -221,6 +221,79 @@ def test_application_cancellation_propagates_without_starting_next_window(
     assert not list((output / ".staging").rglob("*"))
 
 
+@pytest.mark.parametrize("worker_error", [asyncio.CancelledError, OSError])
+def test_worker_exit_reaches_the_caller_and_cancels_siblings(
+    worker_error, tmp_path: Path, monkeypatch
+) -> None:
+    windows = [
+        BlindApplicationWindow(
+            law="test",
+            from_date=f"2020-01-0{i}",
+            to_date=f"2020-01-0{i + 1}",
+            earlier_snapshot=f"snapshots/test/2020-01-0{i}.xml",
+            source_units=[],
+        )
+        for i in (1, 2, 3)
+    ]
+    (tmp_path / "snapshots" / "test").mkdir(parents=True)
+    for window in windows:
+        (tmp_path / window.earlier_snapshot).write_text("<test/>", encoding="utf-8")
+    manifest = BlindApplicationManifest(
+        schema_version="mv_law_blind_application_v1", windows=windows
+    )
+    manifest_path = tmp_path / "application.json"
+    manifest_path.write_text(manifest.model_dump_json(), encoding="utf-8")
+    assignments = assign_windows(
+        windows=windows,
+        manifest_path=manifest_path,
+        blind_manifest_sha256=sha256_file(manifest_path),
+        models=(ModelRouteSpec(alias="mock", profile="mock"),),
+    )
+
+    async def check():
+        started = []
+        sibling_started = asyncio.Event()
+        sibling_stopped = asyncio.Event()
+
+        async def run_window(*, window, **kwargs):
+            started.append(window.from_date)
+            if window == windows[0]:
+                await sibling_started.wait()
+                if worker_error is asyncio.CancelledError:
+                    raise asyncio.CancelledError()
+                raise RuntimeError("fixture window failed")
+            sibling_started.set()
+            try:
+                await asyncio.Future()
+            finally:
+                sibling_stopped.set()
+
+        def fail_to_record(**kwargs):
+            raise OSError("fixture failure record cannot be written")
+
+        monkeypatch.setattr(checkpoint_module, "_run_one_window", run_window)
+        monkeypatch.setattr(checkpoint_module, "_record_window_failure", fail_to_record)
+        with pytest.raises(worker_error) as error:
+            await asyncio.wait_for(
+                run_checkpointed_application(
+                    manifest_path=manifest_path,
+                    output_dir=tmp_path / "output",
+                    assignments=assignments,
+                    runners={"mock": _FakeRunner()},
+                    contract_sha256="e" * 64,
+                    input_closure_sha256="f" * 64,
+                    jobs=2,
+                    plan_path_concurrency=1,
+                ),
+                timeout=2,
+            )
+        assert type(error.value) is worker_error  # TimeoutError subclasses OSError.
+        assert started == [w.from_date for w in windows[:2]]
+        assert sibling_stopped.is_set()
+
+    asyncio.run(check())
+
+
 def test_window_failure_omits_exception_text_and_discards_stale_staging(
     tmp_path: Path,
 ) -> None:
