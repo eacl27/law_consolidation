@@ -1,0 +1,24 @@
+# Section 5.3 / Appendix B, direct editing with validation-triggered revisions:
+# same node-level direct-editing prompt, seed 0, decoding, bounds, and per-unit
+# transaction scope as node_direct_editing.toml, adding up to two revisions when
+# deterministic XML/structure validation fails on the test copy (matching the
+# pipeline's validation-retry budget while still omitting LLM plan generation,
+# dependency planning, and the LLM verification call).
+schema_version = "mv_law_reviewer_config_v1"
+jobs = 16
+plan_path_concurrency = 2
+response_protocol = "bounded_structured_16k_v1"
+scoring_protocol = "legacy_v6_batch_attribution"
+executor = "node_direct_edit_val_retry"
+dependency_planner = false
+
+[paths]
+application_manifest = "../data/application.json"
+evaluation_manifest = "../data/evaluation.json"
+lag_manifest = "../data/lag.json"
+provider_profiles = "local_endpoint.yaml"
+
+[[models]]
+alias = "qwen36"
+profile = "local_qwen36_fp8_bounded_tokens"
+weight = 1.0

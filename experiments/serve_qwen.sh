@@ -12,7 +12,7 @@ flags=(--served-model-name Qwen/Qwen3.6-35B-A3B-FP8 --host 127.0.0.1 --port "${p
        --enable-chunked-prefill --enable-prefix-caching --dtype bfloat16 --kv-cache-dtype auto --quantization fp8
        --reasoning-parser qwen3 --language-model-only --trust-remote-code --generation-config vllm)
 if [[ "${kind}" == a40 ]]; then
-  flags+=(--gpu-memory-utilization 0.95 --enforce-eager --max-num-seqs 2)
+  flags+=(--gpu-memory-utilization 0.95 --enforce-eager --max-num-seqs "${MAX_NUM_SEQS:-2}")
 else
   # 16 sequences in the reported runs.
   flags+=(--gpu-memory-utilization 0.90 --max-num-seqs "${MAX_NUM_SEQS:-16}")

@@ -1,9 +1,9 @@
-"""Seed repeats of the no-planner ablation and JSON direct editing (Table 4).
+"""Seed repeats of the no-planner ablation and direct editing (Table 4).
 
-The run without the dependency planner and JSON direct editing were repeated with
-sampling seeds 1 and 2 (``results/units/no_planner_seed1.csv`` and so on). Each
-no-planner repeat replays the plans of the pipeline run with the same seed and is
-compared against that pipeline run.
+The run without the dependency planner and direct editing were repeated with sampling
+seeds 1 and 2 (``results/units/no_planner_seed1.csv``,
+``results/units/node_direct_editing_seed1.csv`` and so on). Each repeat is compared
+against the pipeline run with the same seed.
 """
 
 from __future__ import annotations
@@ -14,6 +14,11 @@ from analysis.paper import runs as r
 PIPELINE = ("qwen_seed0", "qwen_seed1", "qwen_seed2")
 CONDITIONS = {
     "no_planner": ("no_planner", "no_planner_seed1", "no_planner_seed2"),
+    "node_direct_editing": (
+        "node_direct_editing",
+        "node_direct_editing_seed1",
+        "node_direct_editing_seed2",
+    ),
     "direct_editing": (
         "direct_editing",
         "direct_editing_seed1",
@@ -63,6 +68,10 @@ def numbers() -> dict[str, dict[str, str]]:
                 out |= _repeat(name, run, units)
         out[f"{condition}: units matched at seeds 0, 1 and 2"] = ", ".join(
             str(run.count(r.matches)) for run in runs
+        )
+        shares = [run.share(r.matches) for run in runs]
+        out[f"{condition}: exact-match range across seeds 0, 1 and 2"] = (
+            f"{app.percent(min(shares))} to {app.percent(max(shares))}"
         )
         out[
             f"{condition}: fewer units matched than the pipeline with the same seed"

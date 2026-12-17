@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0
+
+Node-level direct-editing baseline, seed repeats, validation-revision control, and Table 3 stage split
+- Single-step node-level canonical direct-editing baseline (`mv_law/baselines/node_direct_edit.py`, German prompts in `mv_law/application/canonical/prompts/*_node_direct_edit.de.j2`, `configs/node_direct_editing.toml`), seed repeats (`configs/node_direct_editing_seed1.toml`, `configs/node_direct_editing_seed2.toml`), and validation-revision control allowing up to two revisions after deterministic test-copy validation failure (`configs/node_direct_editing_val_retry.toml`).
+- Per-unit outcome tables (`results/units/node_direct_editing{,_seed1,_seed2,_val_retry}.csv`), call tables (`results/calls_node_direct_editing*.csv`), A40 GPU application hours (`results/compute.csv`), final-window outside-target change counts (`results/window_outside_changes.csv`), and all six Table 3 runs in `results/planner_withheld_operations.csv` separating target-lookup stops from dependency-planning stops.
+- `python3 -m analysis.paper --check` now recomputes and verifies 408 paper values in `reference/paper_numbers.json` (including verification-warning mismatch rates in Section 5.2, the Table 3 target-lookup vs. dependency-planning split, and all direct-editing runs in Tables 1 and 4, Section 5.3, and Appendix B).
+
 ## 2.0.0
 
 Experiments and baselines

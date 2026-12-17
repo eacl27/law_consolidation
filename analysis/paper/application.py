@@ -71,11 +71,31 @@ def systems(all_runs: dict[str, r.Run]) -> dict[str, str]:
 
 def outcomes(all_runs: dict[str, r.Run]) -> dict[str, str]:
     """Table 3: failing stages of unapplied units and first failed criteria."""
+    first_found: dict[tuple[str, str, str, str, str], str] = {}
+    for row in files.read_csv(r.RESULTS / "planner_withheld_operations.csv"):
+        key = (
+            row["run"],
+            row["law"],
+            row["window"],
+            row["document_id"],
+            row["unit_id"],
+        )
+        first_found.setdefault(key, row["target_found"])
+
     out: dict[str, str] = {}
     for name in OUTCOME_RUNS:
         run = all_runs[name]
         for row, number in sorted(r.first_failure(run).items()):
             out[f"{name}: {row}"] = str(number)
+        dp_keys = [
+            key
+            for key, urow in run.units.items()
+            if not r.applied(urow) and urow["abstain_family"] == "dependency_planner"
+        ]
+        target_lookup = sum(first_found[(name, *uk)] == "no" for uk in dp_keys)
+        dep_planning = sum(first_found[(name, *uk)] == "yes" for uk in dp_keys)
+        out[f"{name}: target lookup"] = str(target_lookup)
+        out[f"{name}: dependency planning only"] = str(dep_planning)
         out[f"{name}: not applied"] = str(len(run) - run.count(r.applied))
         out[f"{name}: applied, no match"] = str(run.count(r.applied_without_match))
         out[f"{name}: text not comparable"] = str(
@@ -175,15 +195,44 @@ def main_run(all_runs: dict[str, r.Run]) -> dict[str, str]:
         "applied with a warning, matched": str(
             run.count(lambda row: _warned(row) and r.matches(row))
         ),
+        "applied with a warning, mismatched": str(
+            run.count(lambda row: _warned(row) and not r.matches(row))
+        ),
+        "applied with a warning, mismatch share": percent(
+            run.count(lambda row: _warned(row) and not r.matches(row))
+            / run.count(_warned)
+        ),
+        "applied without a warning": str(
+            run.count(lambda row: r.applied(row) and not _warned(row))
+        ),
+        "applied without a warning, mismatched": str(
+            run.count(
+                lambda row: r.applied(row) and not _warned(row) and not r.matches(row)
+            )
+        ),
+        "applied without a warning, mismatch share": percent(
+            run.count(
+                lambda row: r.applied(row) and not _warned(row) and not r.matches(row)
+            )
+            / run.count(lambda row: r.applied(row) and not _warned(row))
+        ),
+        "mismatches flagged by a warning, share": percent(
+            run.count(lambda row: _warned(row) and not r.matches(row)) / (used - hit)
+        ),
     }
     out |= _target_causes(r.MAIN)
+    out |= _extra_missing_targets(run)
     calls = files.read_csv(r.RESULTS / "calls.csv")
     capped = Counter(row["step"] for row in calls if row["ending"] == "token cap")
     done = [int(x["output_tokens"]) for x in calls if x["ending"] == "finished"]
     out["model calls"] = f"{len(calls):,}"
     ended_as = Counter(row["ending"] for row in calls)
+    distinct_reqs = len({row["request"] for row in calls})
     out["model calls that finished"] = f"{ended_as['finished']:,}"
     out["model calls that ended with a server error"] = str(ended_as["server error"])
+    out["model client format re-asks"] = str(
+        len(calls) - distinct_reqs - ended_as["server error"]
+    )
     out["model calls at a cap"] = str(sum(capped.values()))
     for step in ("planning", "rewriting", "reflection"):
         out[f"model calls at a cap in {step}"] = str(capped[step])
@@ -197,6 +246,159 @@ def main_run(all_runs: dict[str, r.Run]) -> dict[str, str]:
 
 def _warned(row: r.Row) -> bool:
     return r.applied(row) and row["outcome_class"] == "flagged"
+
+
+def _extra_missing_targets(run: r.Run) -> dict[str, str]:
+    wrong = [
+        row
+        for row in run.units.values()
+        if r.applied(row) and row["joint_class"] == "target_set_nonexact"
+    ]
+    extra = [row for row in wrong if int(row["n_extra_keys"]) > 0]
+    also_missing = [row for row in extra if int(row["n_missing_keys"]) > 0]
+    missing_only = [
+        row
+        for row in wrong
+        if int(row["n_extra_keys"]) == 0 and int(row["n_missing_keys"]) > 0
+    ]
+    return {
+        f"{run.name}: wrong target set, includes extra outside node": str(len(extra)),
+        f"{run.name}: wrong target set, extra outside node also missing own": str(
+            len(also_missing)
+        ),
+        f"{run.name}: wrong target set, missing own target only (unit keys)": str(
+            len(missing_only)
+        ),
+    }
+
+
+def _node_direct_details(
+    node_de: r.Run, val_retry: r.Run, main: r.Run
+) -> dict[str, str]:
+    ended = r.first_failure(node_de)
+    used, hit = node_de.count(r.applied), node_de.count(r.matches)
+    no_own = node_de.count(
+        lambda row: r.applied(row) and row["joint_class"] == "text_indeterminate"
+    )
+    rem_only = node_de.count(
+        lambda row: r.applied(row) and row["joint_class"] == "text_not_applicable"
+    )
+    unapp = [row for row in node_de.units.values() if not r.applied(row)]
+    no_cand = sum(
+        row["status"] == "true_no_effect"
+        or row["status_reason"] == "canonical_context_empty"
+        for row in unapp
+    )
+    declined = sum(
+        row["status"] == "not_applicable"
+        or row["status_reason"] == "canonical_node_direct_edit_needs_review"
+        for row in unapp
+    )
+    capped = node_de.count(r.stopped_at_cap)
+    malformed_reply = sum(
+        row["status"] == "exception_rolled_back"
+        and row["status_reason"] == WRONG_FORMAT
+        for row in unapp
+    )
+    xml_codes = {"illegal_child_type", "invalid_canonical_xml", "invalid_xml"}
+    collision_codes = {"insert_target_exists", "rename_target_collision"}
+    val_unapp = [
+        row
+        for row in unapp
+        if not (
+            row["status"] == "true_no_effect"
+            or row["status_reason"] == "canonical_context_empty"
+            or row["status"] == "not_applicable"
+            or row["status_reason"] == "canonical_node_direct_edit_needs_review"
+            or r.stopped_at_cap(row)
+            or (
+                row["status"] == "exception_rolled_back"
+                and row["status_reason"] == WRONG_FORMAT
+            )
+        )
+    ]
+    xml_fail = sum(row["status_reason"] in xml_codes for row in val_unapp)
+    coll_fail = sum(row["status_reason"] in collision_codes for row in val_unapp)
+    other_val = len(val_unapp) - xml_fail - coll_fail
+
+    calls = files.read_csv(r.RESULTS / "calls_node_direct_editing.csv")
+    ended_as = Counter(row["ending"] for row in calls)
+    distinct_reqs = len({row["request"] for row in calls})
+    reasks = len(calls) - distinct_reqs - ended_as["server error"]
+
+    out: dict[str, str] = {
+        "node_direct_editing: matched, of applied units": percent(hit / used),
+        "node_direct_editing: units not applied": str(len(unapp)),
+        "node_direct_editing: applied without match": str(used - hit),
+        "node_direct_editing: non-exact target set": str(ended["target set"]),
+        "node_direct_editing: change kind differs": str(ended["change kind"]),
+        "node_direct_editing: wrong or incomparable text": str(ended["text"]),
+        "node_direct_editing: wrong text": str(ended["text"] - no_own - rem_only),
+        "node_direct_editing: lacking own text on added or modified node": str(no_own),
+        "node_direct_editing: removal-only units": str(rem_only),
+        "node_direct_editing: unapplied without candidates": str(no_cand),
+        "node_direct_editing: units with candidate nodes": str(len(node_de) - no_cand),
+        "node_direct_editing: unapplied declined by model": str(declined),
+        "node_direct_editing: unapplied at output cap": str(capped),
+        "node_direct_editing: unapplied malformed reply": str(malformed_reply),
+        "node_direct_editing: unapplied failing validation": str(len(val_unapp)),
+        "node_direct_editing: failing validation, malformed or misplaced XML": str(
+            xml_fail
+        ),
+        "node_direct_editing: failing validation, path collisions": str(coll_fail),
+        "node_direct_editing: failing validation, other": str(other_val),
+        "node_direct_editing: model calls": f"{len(calls):,}",
+        "node_direct_editing: model client format re-asks": str(reasks),
+        "node_direct_editing: model calls that ended with a server error": str(
+            ended_as["server error"]
+        ),
+    }
+    out |= _extra_missing_targets(node_de)
+
+    # Validation-revision control at seed 0
+    vr_low, vr_high = val_retry.interval(r.matches)
+    vr_vs_main = r.difference(val_retry, main, r.matches)
+    vr_vs_nde = r.difference(val_retry, node_de, r.matches)
+    vr_unapp = [row for row in val_retry.units.values() if not r.applied(row)]
+    vr_val_unapp = sum(
+        not (
+            row["status"] == "true_no_effect"
+            or row["status_reason"] == "canonical_context_empty"
+            or row["status"] == "not_applicable"
+            or row["status_reason"] == "canonical_node_direct_edit_needs_review"
+            or r.stopped_at_cap(row)
+            or (
+                row["status"] == "exception_rolled_back"
+                and row["status_reason"] == WRONG_FORMAT
+            )
+        )
+        for row in vr_unapp
+    )
+    vr_calls = files.read_csv(r.RESULTS / "calls_node_direct_editing_val_retry.csv")
+    out |= {
+        "node_direct_editing_val_retry: units applied": str(val_retry.count(r.applied)),
+        "node_direct_editing_val_retry: applied": percent(val_retry.share(r.applied)),
+        "node_direct_editing_val_retry: units matched": str(val_retry.count(r.matches)),
+        "node_direct_editing_val_retry: matched": percent(val_retry.share(r.matches)),
+        "node_direct_editing_val_retry: matched, interval": (
+            f"[{percent(vr_low)}, {percent(vr_high)}]"
+        ),
+        "node_direct_editing_val_retry: applied without match": str(
+            val_retry.count(r.applied_without_match)
+        ),
+        "node_direct_editing_val_retry: units not applied": str(len(vr_unapp)),
+        "node_direct_editing_val_retry: unapplied failing validation": str(
+            vr_val_unapp
+        ),
+        "node_direct_editing_val_retry: difference to the pipeline": (
+            f"{points(vr_vs_main[0])} {bounds(vr_vs_main[1], vr_vs_main[2])}"
+        ),
+        "node_direct_editing_val_retry: difference to node_direct_editing": (
+            f"{points(vr_vs_nde[0])} {bounds(vr_vs_nde[1], vr_vs_nde[2])}"
+        ),
+        "node_direct_editing_val_retry: model calls": f"{len(vr_calls):,}",
+    }
+    return out
 
 
 def _refusals(name: str) -> dict[str, str]:
@@ -286,8 +488,13 @@ def comparisons(all_runs: dict[str, r.Run]) -> dict[str, str]:
         f"{percent(min(shares))} to {percent(max(shares))}"
     )
     out |= _target_causes("given_targets_enforced")
+    out |= _node_direct_details(
+        all_runs["node_direct_editing"],
+        all_runs["node_direct_editing_val_retry"],
+        main,
+    )
 
-    # Direct-editing comparison (published prompt and JSON prompt)
+    # Supplemental whole-section direct-editing comparisons (published and JSON prompts)
     prior = all_runs["prior_prompt"]
     out["prior_prompt: units not applied"] = str(len(prior) - prior.count(r.applied))
     out["prior_prompt: applied without match"] = str(
@@ -350,6 +557,11 @@ def comparisons(all_runs: dict[str, r.Run]) -> dict[str, str]:
     out["qwen_seed0: of these, uncredited omitted descendants"] = str(
         omitted_totals["qwen_seed0"]
     )
+    key_nde_out = (
+        "node_direct_editing: final-window outside nodes without direct "
+        "reference change"
+    )
+    out[key_nde_out] = str(outside_totals["node_direct_editing"])
     out["prior_prompt: final-window outside nodes without direct reference change"] = (
         str(outside_totals["prior_prompt"])
     )
@@ -367,8 +579,14 @@ def comparisons(all_runs: dict[str, r.Run]) -> dict[str, str]:
             out[f"compute ({run_key}): H200 hours"] = (
                 f"{float(row['device_hours']):.2f}"
             )
-        elif run_key == "gemma4":
-            out["compute (gemma4): A40 hours"] = f"{float(row['device_hours']):.1f}"
+        elif run_key in (
+            "gemma4",
+            "node_direct_editing",
+            "node_direct_editing_val_retry",
+            "node_direct_editing_seed1",
+            "node_direct_editing_seed2",
+        ):
+            out[f"compute ({run_key}): A40 hours"] = f"{float(row['device_hours']):.1f}"
     return out
 
 

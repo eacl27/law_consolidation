@@ -1,6 +1,10 @@
 runs,gpu,device_hours,note
 "qwen_seed0, qwen_seed1, qwen_seed2, no_planner, given_targets, direct_editing",H200,14.0150,initial six Qwen runs; two GPUs per run
 gemma4,A40,4.2113,reported Gemma 4 pipeline; two GPUs
+node_direct_editing,A40,3.0117,reported node-level direct editing at seed 0; two GPUs
+node_direct_editing_seed1,A40,3.5930,reported node-level direct-editing repeat at seed 1; two GPUs
+node_direct_editing_seed2,A40,2.7580,reported node-level direct-editing repeat at seed 2; two GPUs
+node_direct_editing_val_retry,A40,3.6304,reported node-level direct editing with up to two validation revisions at seed 0; two GPUs
 given_targets_enforced,H200,1.9884,reported pipeline with reviewed targets enforced; two GPUs
 limits_max,H200,3.8176,reported pipeline with largest context-allowed token limit; two GPUs
 prior_prompt,H200,5.3260,reported direct editing with published prompt (three resumed intervals); two GPUs

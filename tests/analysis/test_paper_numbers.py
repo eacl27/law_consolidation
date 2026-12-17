@@ -40,6 +40,8 @@ def test_every_unit_has_exactly_one_outcome():
         "qwen_seed0",
         "given_targets_enforced",
         "limits_max",
+        "node_direct_editing",
+        "node_direct_editing_val_retry",
         "prior_prompt",
         "gemma4",
         "run01_qwen_seed0",

@@ -140,11 +140,19 @@ async def _run_checkpointed_application_locked(
         "staged_llm",
         "rule_applier",
         "direct_edit",
+        "node_direct_edit",
+        "node_direct_edit_val_retry",
         "prior_prompt",
         "closed_book",
     }:
         raise ValueError(f"unknown executor: {executor!r}")
-    if executor in {"direct_edit", "prior_prompt", "closed_book"} and (
+    if executor in {
+        "direct_edit",
+        "node_direct_edit",
+        "node_direct_edit_val_retry",
+        "prior_prompt",
+        "closed_book",
+    } and (
         dependency_planner or plan_runner is not None or oracle_targets is not None
     ):
         raise ValueError(
@@ -359,8 +367,26 @@ async def _run_one_window(
     try:
         rule_book = None
         direct_book = None
+        node_direct_book = None
         prior_book = None
-        if executor == "prior_prompt":
+        if executor in {"node_direct_edit", "node_direct_edit_val_retry"}:
+            from mv_law.baselines.node_direct_edit import (
+                NodeDirectBook,
+                NodeDirectMaterializer,
+                NodeDirectStep1Planner,
+            )
+
+            node_direct_book = NodeDirectBook()
+            planner = NodeDirectStep1Planner(book=node_direct_book)
+            materializer = NodeDirectMaterializer(
+                runner=runner,
+                book=node_direct_book,
+                request_namespace=assignment.window_key,
+                max_validation_revisions=(
+                    2 if executor == "node_direct_edit_val_retry" else 0
+                ),
+            )
+        elif executor == "prior_prompt":
             # Direct editing with the published prompts of the closest related work:
             # the same runner, sections, traces and validation; whole sections as
             # LotI XML and free-text replies.
@@ -462,6 +488,18 @@ async def _run_one_window(
                     "baseline": PRIOR_PROMPT_VERSION,
                     "window_key": assignment.window_key,
                     "units": prior_book.decisions,
+                },
+            )
+        if node_direct_book is not None:
+            from mv_law.baselines.node_direct_edit import NODE_DIRECT_BASELINE_VERSION
+
+            _atomic_write_json(
+                staging_root / "node_direct_edit_decisions.json",
+                {
+                    "schema_version": "mv_law_node_direct_edit_decisions_v1",
+                    "baseline": NODE_DIRECT_BASELINE_VERSION,
+                    "window_key": assignment.window_key,
+                    "units": node_direct_book.decisions,
                 },
             )
         if direct_book is not None:

@@ -38,21 +38,27 @@ TITLES = {
     "no_planner": "no dependency planner",
     "given_targets_enforced": "with reviewed targets",
     "limits_max": "largest token limit",
-    "prior_prompt": "Direct editing (published prompt)",
+    "node_direct_editing": "Direct editing",
     "rules": "Rule-based baseline",
 }
 MAIN = "qwen_seed0"
 
 # Supplemental single-seed runs retained in results/units/ (Appendix B and archive).
 SUPPLEMENTAL = {
-    "direct_editing": "Direct editing (JSON prompt, 16,384-token cap)",
-    "direct_editing_long_sections": "Direct editing (JSON prompt, 131,072-token cap)",
+    "node_direct_editing_val_retry": "Direct editing (with validation revisions)",
+    "prior_prompt": "Direct editing (published section prompt)",
+    "direct_editing": "Direct editing (JSON section prompt, 16,384-token cap)",
+    "direct_editing_long_sections": (
+        "Direct editing (JSON section prompt, 131,072-token cap)"
+    ),
     "given_targets": "Pipeline with reviewed targets (unrestricted edits)",
     "limits_131072": "Pipeline with 131,072-token cap",
 }
 
 # Repeats with seeds 1 and 2 (Table 4, Section 5.3 and Appendix B), paired by seed.
 SEED_REPEATS = {
+    "node_direct_editing_seed1": "qwen_seed1",
+    "node_direct_editing_seed2": "qwen_seed2",
     "direct_editing_seed1": "qwen_seed1",
     "direct_editing_seed2": "qwen_seed2",
     "no_planner_seed1": "qwen_seed1",

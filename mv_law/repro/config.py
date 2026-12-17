@@ -40,9 +40,22 @@ class ReviewerRunConfig(BaseModel):
     # the closest related work: whole sections as LotI XML, free-text replies
     # (mv_law/baselines/prior_prompt.py; needs ``dependency_planner = false``),
     # "closed_book" the memory control: direct editing without the amendment
-    # text (mv_law/baselines/closed_book.py; same requirement).
+    # text (mv_law/baselines/closed_book.py; same requirement),
+    # "node_direct_edit" single-step node-level canonical direct editing: one
+    # request per amendment unit returning minimal affected node edits, no
+    # planning request and no reflection (mv_law/baselines/node_direct_edit.py;
+    # needs ``dependency_planner = false``),
+    # "node_direct_edit_val_retry" same as ``node_direct_edit`` with up to two
+    # validation-triggered revisions on deterministic XML/structure validation
+    # failure (still omitting planning, dependency batching, and verification).
     executor: Literal[
-        "staged_llm", "rule_applier", "direct_edit", "prior_prompt", "closed_book"
+        "staged_llm",
+        "rule_applier",
+        "direct_edit",
+        "node_direct_edit",
+        "node_direct_edit_val_retry",
+        "prior_prompt",
+        "closed_book",
     ] = "staged_llm"
     # "oracle_targets" supplies the reviewed target keys of every unit to the
     # planner and to the rewrite step. Such a run reads the evaluation manifest
@@ -88,7 +101,14 @@ class ReviewerRunConfig(BaseModel):
         if self.plan_donor_seal_sha256 is not None and self.executor != "staged_llm":
             raise ValueError("a plan donor is used with the staged model executor only")
         if (
-            self.executor in {"direct_edit", "prior_prompt", "closed_book"}
+            self.executor
+            in {
+                "direct_edit",
+                "node_direct_edit",
+                "node_direct_edit_val_retry",
+                "prior_prompt",
+                "closed_book",
+            }
             and self.dependency_planner
         ):
             raise ValueError(

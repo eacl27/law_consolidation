@@ -1,0 +1,19 @@
+{% if framing_context_text %}Übergeordneter Rahmen der Änderungseinheit:
+```text
+{{ framing_context_text }}
+```
+
+{% endif %}Änderungseinheit (vollständiger maßgeblicher Quelltext):
+```text
+{{ amendment_text }}
+```
+
+Kanonischer Gesetzesausschnitt (vorhandene Knoten tragen Lese-Handles `ref="r..."`):
+```xml
+{{ canonical_xml }}
+```
+
+Aufgabe:
+{{ task_title }}
+
+{{ task_instruction }}

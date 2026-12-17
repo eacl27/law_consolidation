@@ -1,0 +1,22 @@
+# Section 5.3, single-step node-level direct editing: no planning request, at most one structured
+# node-edit request per amendment unit targeting minimal canonical XML nodes, no reflection
+# (mv_law/baselines/node_direct_edit.py). Model profile, decoding, seed and response bounds as in
+# qwen_seed0.toml; every unit runs as its own atomic transaction.
+schema_version = "mv_law_reviewer_config_v1"
+jobs = 16
+plan_path_concurrency = 2
+response_protocol = "bounded_structured_16k_v1"
+scoring_protocol = "legacy_v6_batch_attribution"
+executor = "node_direct_edit"
+dependency_planner = false
+
+[paths]
+application_manifest = "../data/application.json"
+evaluation_manifest = "../data/evaluation.json"
+lag_manifest = "../data/lag.json"
+provider_profiles = "local_endpoint.yaml"
+
+[[models]]
+alias = "qwen36"
+profile = "local_qwen36_fp8_bounded_tokens"
+weight = 1.0
