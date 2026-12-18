@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1
+
+Double-annotation ratings update
+- Updates `results/annotation/paired_ratings.csv` and `reference/paper_numbers.json` with the finalized 900-case (1,800-rating) paired human-annotation table after resolving an interface display misunderstanding on shortened instruction previews and optional cross-reference flags (Table 5, Section 3.2, and Appendix C; `python3 -m analysis.paper --check` verifies all 408 values with 0 differences).
+
 ## 2.1.0
 
 Node-level direct-editing baseline, seed repeats, validation-revision control, and Table 3 stage split
